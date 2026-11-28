@@ -6,7 +6,7 @@
 /*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/21 20:14:49 by namatias          #+#    #+#             */
-/*   Updated: 2026/11/28 15:00:21 by namatias         ###   ########.fr       */
+/*   Updated: 2026/11/28 18:47:23 by namatias         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -19,7 +19,8 @@
 Client::Client(int fd, size_t serverID, struct sockaddr_in Addr):
 	_fdClient(fd), _serverID(serverID),
 	_info(Utils::ipv4ToString(Addr), static_cast<int>(ntohs(Addr.sin_port))),
-	_lastActivity(std::time(NULL))
+	_lastActivity(std::time(NULL)),
+	_sendOffset(0), _closeAfter(false)
 {
 	Logger::log(Logger::SERVER,
 		"Client connected: fd=" + Utils::itoa(this->getFdClient()) +
