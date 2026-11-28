@@ -6,24 +6,16 @@
 /*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/21 17:42:18 by namatias          #+#    #+#             */
-/*   Updated: 2026/11/23 13:33:48 by namatias         ###   ########.fr       */
+/*   Updated: 2026/11/28 15:01:01 by namatias         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "network/ClientInfo.hpp"
-#include "utils/Utils.hpp"
-#include "utils/Logger.hpp"
 
 ClientInfo::ClientInfo(const std::string& remoteAddr, int remotePort):
-	_remoteAddr(remoteAddr), _remotePort(remotePort) 
-{
-	Logger::log(Logger::DEBUG, "Client info struct created");
-}
+	_remoteAddr(remoteAddr), _remotePort(remotePort) {}
 
-ClientInfo::~ClientInfo()
-{
-	Logger::log(Logger::DEBUG, "Client info struct cleaned");
-}
+ClientInfo::~ClientInfo() {}
 
 const std::string&	ClientInfo::getRemoteAddr() const
 {

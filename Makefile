@@ -6,7 +6,7 @@
 #    By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/11/14 10:57:02 by namatias          #+#    #+#              #
-#    Updated: 2026/11/23 21:25:35 by namatias         ###   ########.fr        #
+#    Updated: 2026/11/26 21:37:48 by namatias         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
@@ -65,6 +65,7 @@ OBJS_TEST_SERVER	= $(OBJ_DIR)tests/test_server.o \
 							$(OBJ_DIR)network/Client.o \
 							$(OBJ_DIR)network/ClientInfo.o \
 							$(OBJ_DIR)network/SocketServer.o \
+							$(OBJ_DIR)network/Signal.o \
 							$(OBJ_DIR)utils/Logger.o \
 							$(OBJ_DIR)utils/Utils.o \
 							$(OBJ_DIR)config/model/Config.o \
@@ -118,7 +119,7 @@ fclean: clean
 re: fclean all
 
 val: re
-	@valgrind 	--leak-check=full \
+	@valgrind 	--leak-check=full \m
 				--show-leak-kinds=all \
 				--track-origins=yes \
 				--track-fds=yes \

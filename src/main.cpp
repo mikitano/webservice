@@ -6,7 +6,7 @@
 /*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/08 11:31:01 by namatias          #+#    #+#             */
-/*   Updated: 2026/11/15 00:46:40 by namatias         ###   ########.fr       */
+/*   Updated: 2026/11/28 14:43:00 by namatias         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -19,7 +19,7 @@ int main(int argc, char** argv) {
 	int port = (argc > 1) ? std::atoi(argv[1]) : 8080;
     try
 	{
-        SocketServer sock(port);
+        SocketServer sock(port, 1);
         sock.initSocket();          // é aqui que o socket é criado de verdade
         // while (true)
             sleep(5);               // só para manter o programa vivo

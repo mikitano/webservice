@@ -6,23 +6,25 @@
 /*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/14 17:51:53 by namatias          #+#    #+#             */
-/*   Updated: 2026/11/24 21:08:47 by namatias         ###   ########.fr       */
+/*   Updated: 2026/11/28 15:04:00 by namatias         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "network/LoopingEvent.hpp"
 #include "utils/Logger.hpp"
 
-/*
-** Struct Constructor
-*/
-// LoopingEvent::FdEvent::FdEvent(): _fd(-1), _readable(false), _writable(false), _error(false) {}
-
 LoopingEvent::LoopingEvent(){}
-
 LoopingEvent::~LoopingEvent(){}
 
 void	LoopingEvent::addFdPoll(int fd)
+{
+	addFdPoll(fd, POLLIN);
+}
+
+/*
+** Quando um fd já nasce com o POLLOUT (cgi)
+*/
+void	LoopingEvent::addFdPoll(int fd, short event)
 {
 	/*
 	** Verificamos se esse fd é de algum cliente/processo que ja foi add ao poll
@@ -36,12 +38,11 @@ void	LoopingEvent::addFdPoll(int fd)
 	*/
 	struct pollfd newFd;
 	newFd.fd = fd;
-	newFd.events = POLLIN;
+	newFd.events = event;
 	newFd.revents = 0;
 
 	this->_pollFds.push_back(newFd);
 }
-
 
 void	LoopingEvent::removeFd(int fd)
 {

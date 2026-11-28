@@ -11,8 +11,6 @@
 */
 class LoopingEvent
 {
-	
-
 	public:
 		/*
 		** Fd a ser processado pelo recv/send
@@ -26,6 +24,7 @@ class LoopingEvent
 		};
 
 		void	addFdPoll(int fd);
+		void	addFdPoll(int fd, short event);
 		void	removeFd(int fd);
 		void	setPollIn(int fd, bool enable);
 		void	setPollOut(int fd, bool enable);
