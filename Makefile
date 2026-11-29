@@ -3,10 +3,10 @@
 #                                                         :::      ::::::::    #
 #    Makefile                                           :+:      :+:    :+:    #
 #                                                     +:+ +:+         +:+      #
-#    By: mkitano <mkitano@student.42.fr>            +#+  +:+       +#+         #
+#    By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/11/18 21:08:56 by mkitano           #+#    #+#              #
-#    Updated: 2026/11/21 10:50:47 by mkitano          ###   ########.fr        #
+#    Updated: 2026/11/29 21:49:11 by mkitano          ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
@@ -72,4 +72,13 @@ fclean: clean
 # Rebuild
 re: fclean all
 
-.PHONY: all clean fclean re
+# Valgrind
+val: re
+	@valgrind 	--leak-check=full \
+				--show-leak-kinds=all \
+				--track-origins=yes \
+				--track-fds=yes \
+				--trace-children=yes \
+				./${NAME} ${ARGS}
+
+.PHONY: all clean fclean re val

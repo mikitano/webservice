@@ -6,7 +6,7 @@
 /*   By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/21 10:51:44 by mkitano           #+#    #+#             */
-/*   Updated: 2026/11/29 18:19:13 by mkitano          ###   ########.fr       */
+/*   Updated: 2026/11/29 21:55:00 by mkitano          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,6 +14,7 @@
 #include <stdexcept>
 #include <sstream>
 #include <algorithm>
+#include <limits>
 
 void Parser::parseServer(ServerConfig& server)
 {
@@ -226,6 +227,48 @@ void Parser::parseLocationDirective(LocationConfig& location, const std::string&
 			error("upload_store requires exactly one argument", 0);
 		location.setUploadStore(arguments[0]);
 	}
+	else if (directive == "client_max_body_size")
+	{
+		if (location.hasClientMaxBodySize())
+			error("Duplicate client_max_body_size directive", 0);
+		if (arguments.size() != 1)
+			error("client_max_body_size requires exactly one argument", 0);
+
+		const std::string& value = arguments[0];
+		std::size_t multiplier = 1;
+		std::size_t size = 0;
+
+		if (value.empty())
+			error("Invalid client_max_body_size", 0);
+		
+		std::size_t end = value.size();
+		if (value[end - 1] == 'K' || value[end - 1] == 'k')
+		{
+			multiplier = 1024;
+			end--;
+		}
+		else if (value[end - 1] == 'M' || value[end - 1] == 'm')
+		{
+			multiplier = 1024 * 1024;
+			end--;
+		}
+		if (end == 0)
+			error("Invalid client_max_body_size", 0);
+		for (std::size_t i = 0; i < end; i++)
+		{
+			if (value[i] < '0' || value[i] > '9')
+				error("Invalid client_max_body_size", 0);
+			std::size_t digit = value[i] - '0';
+			if (size > (std::numeric_limits<std::size_t>::max() - digit) / 10)
+				error("client_max_body_size is too large", 0);
+			size = size * 10 + digit;
+		}
+		if (size == 0)
+			error("client_max_body_size must be greater than zero", 0);
+		if (size > std::numeric_limits<std::size_t>::max() / multiplier)
+			error("client_max_body_size is too large", 0);
+		location.setClientMaxBodySize(size * multiplier);
+	}
 	else if (directive == "cgi")
 	{
 		if (arguments.size() != 2)
@@ -334,7 +377,7 @@ void Parser::error(const std::string& message, std::size_t line) const
 	if (line > 0)
 		ss << "Parser error at line " << line << ": ";
 	else
-		ss << "Parser error: ";
+		ss << "Parser error. ";
 	ss << message;
 	throw std::runtime_error(ss.str());
 }

@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   Lexer.cpp                                          :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: mkitano <mkitano@student.42.fr>            +#+  +:+       +#+        */
+/*   By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/14 12:16:50 by mkitano           #+#    #+#             */
-/*   Updated: 2026/11/25 00:48:20 by mkitano          ###   ########.fr       */
+/*   Updated: 2026/11/29 19:29:44 by mkitano          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -164,5 +164,3 @@ std::vector<Token> Lexer::tokenize(const std::string& content)
 	flushToken();
 	return (_tokens);
 }
-
-//ATENCÃO: Revisar casos adicionais de aspas e caracteres especiais

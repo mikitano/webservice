@@ -1,34 +1,34 @@
 //teste1
-// #include <iostream>
-// #include <vector>
-// #include "Lexer.hpp"
+#include <iostream>
+#include <vector>
+#include "Lexer.hpp"
 
-// int main()
-// {
-// 	std::string content =
-// 		"server {\n"
-// 		"    listen 8080;\n"
-// 		"    server_name localhost;\n"
-// 		"    location / {\n"
-// 		"        root \"./www/meu site\";\n"
-// 		"        index index.html;\n"
-// 		"        # comment\n"
-// 		"    }\n"
-// 		"}\n";
+int main()
+{
+	std::string content =
+		"server {\n"
+		"    listen 8080;\n"
+		"    server_name localhost;\n"
+		"    location / {\n"
+		"        root \"./www/meu site\";\n"
+		"        index index.html;\n"
+		"        # comment\n"
+		"    }\n"
+		"}\n";
 
-// 	Lexer lexer;
-// 	std::vector<Token> tokens = lexer.tokenize(content);
+	Lexer lexer;
+	std::vector<Token> tokens = lexer.tokenize(content);
 
-// 	for (std::size_t i = 0; i < tokens.size(); i++)
-// 	{
-// 		std::cout << "Value: " << tokens[i].getValue()
-// 				  << " | Type: " << tokens[i].getType()
-// 				  << " | Line: " << tokens[i].getLine()
-// 				  << std::endl;
-// 	}
+	for (std::size_t i = 0; i < tokens.size(); i++)
+	{
+		std::cout << "Value: " << tokens[i].getValue()
+				  << " | Type: " << tokens[i].getType()
+				  << " | Line: " << tokens[i].getLine()
+				  << std::endl;
+	}
 
-// 	return (0);
-// }
+	return (0);
+}
 
 //teste2
 #include "config/lexer/Lexer.hpp"
