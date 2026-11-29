@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   Parser.hpp                                         :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: mkitano <mkitano@student.42.fr>            +#+  +:+       +#+        */
+/*   By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/20 19:51:37 by mkitano           #+#    #+#             */
-/*   Updated: 2026/11/25 00:43:14 by mkitano          ###   ########.fr       */
+/*   Updated: 2026/11/29 18:15:35 by mkitano          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -31,7 +31,7 @@ class Parser {
 
 		void parseServerDirective(ServerConfig& server, const std::string& directive, const std::vector<std::string>& arguments);
 		void parseLocationDirective(LocationConfig& location, const std::string& directive, const std::vector<std::string>& arguments);
-
+		
 		std::vector<std::string> readArguments();
 
 		const Token& peek() const;
@@ -40,6 +40,8 @@ class Parser {
 		void expect(TokenType type, const std::string& description);
 
 		void error(const std::string& message, std::size_t line) const;
+
+		bool isValidIPv4(const std::string& ip) const;
 
 	public:
 		Parser();

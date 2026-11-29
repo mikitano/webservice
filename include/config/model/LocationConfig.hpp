@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   LocationConfig.hpp                                 :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: mkitano <mkitano@student.42.fr>            +#+  +:+       +#+        */
+/*   By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/07 00:54:37 by mkitano           #+#    #+#             */
-/*   Updated: 2026/11/14 18:37:47 by mkitano          ###   ########.fr       */
+/*   Updated: 2026/11/29 17:36:27 by mkitano          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,6 +16,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <cstddef>
 
 class LocationConfig {
 	private:
@@ -26,8 +27,14 @@ class LocationConfig {
 		bool								_autoindex;
 		std::string							_uploadStore;
 		std::map<std::string, std::string>	_cgi;
+		std::size_t							_clientMaxBodySize;
 
 		bool								_hasReturn;
+		bool								_hasRoot;
+		bool								_hasAutoindex;
+		bool								_hasUploadStore;
+		bool								_hasClientMaxBodySize;
+		
 		int									_returnCode;
 		std::string							_returnUrl;
 
@@ -39,6 +46,10 @@ class LocationConfig {
 
 		bool isMethodAllowed(const std::string& method) const;
 		bool hasReturn() const;
+		bool hasRoot() const;
+		bool hasAutoindex() const;
+		bool hasUploadStore() const;
+		bool hasClientMaxBodySize() const;
 
 		const std::string& getPath() const;
 		const std::string& getRoot() const;
@@ -49,12 +60,14 @@ class LocationConfig {
 		const std::map<std::string, std::string>& getCgi() const;
 		int getReturnCode() const;
 		const std::string& getReturnUrl() const;
-			
+		std::size_t getClientMaxBodySize() const;
+
 		void setPath(const std::string& path);
 		void setRoot(const std::string& root);
 		void setAutoindex(bool autoindex);
 		void setUploadStore(const std::string& path);
 		void setReturn(int code, const std::string& url);
+		void setClientMaxBodySize(std::size_t size);
 
 		void addIndex(const std::string& index);
 		void addAllowedMethod(const std::string& method);

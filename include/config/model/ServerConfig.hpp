@@ -6,7 +6,7 @@
 /*   By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 16:23:31 by mkitano           #+#    #+#             */
-/*   Updated: 2026/11/12 02:47:40 by mkitano          ###   ########.fr       */
+/*   Updated: 2026/11/29 17:05:46 by mkitano          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -21,11 +21,15 @@
 
 class ServerConfig {
 	private:
+		std::string					_host;
 		int							_port;
 		std::vector<std::string>	_serverNames;
 		std::size_t					_clientMaxBodySize;
 		std::map<int, std::string>	_errorPages;
 		std::vector<LocationConfig>	_locations;
+
+		bool _hasListen;
+		bool _hasClientMaxBodySize;
 
 	public:
 		ServerConfig();
@@ -33,6 +37,7 @@ class ServerConfig {
 		ServerConfig& operator= (const ServerConfig& rhs);
 		~ServerConfig();
 
+		const std::string& getHost() const;
 		int getPort() const;
 		const std::vector<std::string>& getServerNames() const;
 		std::size_t getClientMaxBodySize() const;
@@ -40,6 +45,10 @@ class ServerConfig {
         std::string getErrorPage(int code) const;
         const std::vector<LocationConfig>& getLocations() const;
 
+		bool hasListen() const;
+		bool hasClientMaxBodySize() const;
+		
+		void setHost(const std::string& host);
         void setPort(int port);
         void setClientMaxBodySize(std::size_t size);
 

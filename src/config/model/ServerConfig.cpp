@@ -6,15 +6,18 @@
 /*   By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/09 14:44:59 by mkitano           #+#    #+#             */
-/*   Updated: 2026/11/11 22:32:25 by mkitano          ###   ########.fr       */
+/*   Updated: 2026/11/29 17:40:02 by mkitano          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "config/model/ServerConfig.hpp"
 
 ServerConfig::ServerConfig()
-	: _port(0),
-	  _clientMaxBodySize(0) {}
+	: _host(""),
+	  _port(0),
+	  _clientMaxBodySize(0),
+	  _hasListen(false),
+	  _hasClientMaxBodySize(false) {}
 
 ServerConfig::ServerConfig(const ServerConfig& copy)
 {
@@ -25,11 +28,14 @@ ServerConfig& ServerConfig::operator=(const ServerConfig& rhs)
 {
 	if (this != &rhs)
 	{
+		_host = rhs._host;
 		_port = rhs._port;
 		_serverNames = rhs._serverNames;
 		_clientMaxBodySize = rhs._clientMaxBodySize;
 		_errorPages = rhs._errorPages;
 		_locations = rhs._locations;
+		_hasListen = rhs._hasListen;
+		_hasClientMaxBodySize = rhs._hasClientMaxBodySize;
 	}
 	return (*this);
 }
@@ -37,6 +43,11 @@ ServerConfig& ServerConfig::operator=(const ServerConfig& rhs)
 ServerConfig::~ServerConfig() {}
 
 // getters
+
+const std::string& ServerConfig::getHost() const
+{
+	return (_host);
+}
 
 int ServerConfig::getPort() const
 {
@@ -73,15 +84,32 @@ const std::vector<LocationConfig>& ServerConfig::getLocations() const
 	return (_locations);
 }
 
+bool ServerConfig::hasListen() const
+{
+	return (_hasListen);
+}
+
+bool ServerConfig::hasClientMaxBodySize() const
+{
+	return (_hasClientMaxBodySize);
+}
+
 // setters
+
+void ServerConfig::setHost(const std::string& host)
+{
+	_host = host;
+}
 
 void ServerConfig::setPort(int port)
 {
+	_hasListen = true;
 	_port = port;
 }
 
 void ServerConfig::setClientMaxBodySize(std::size_t size)
 {
+	_hasClientMaxBodySize = true;
 	_clientMaxBodySize = size;
 }
 
