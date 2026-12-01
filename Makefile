@@ -6,7 +6,7 @@
 #    By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/11/18 21:08:56 by mkitano           #+#    #+#              #
-#    Updated: 2026/11/29 21:49:11 by mkitano          ###   ########.fr        #
+#    Updated: 2026/11/30 01:34:43 by mkitano          ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
@@ -25,6 +25,7 @@ INC_DIR = include
 
 # Source files
 SRC_MAIN = $(addsuffix .cpp, main)
+SRC_READER = $(addsuffix .cpp, ConfigReader)
 SRC_LEXER = $(addsuffix .cpp, Lexer Token)
 SRC_MODEL = $(addsuffix .cpp, Config LocationConfig ServerConfig)
 SRC_PARSER = $(addsuffix .cpp, Parser)
@@ -32,6 +33,7 @@ SRC_PARSER = $(addsuffix .cpp, Parser)
 
 SRC = \
 	$(addprefix $(SRC_DIR)/, $(SRC_MAIN)) \
+	$(addprefix $(SRC_DIR)/config/reader/, $(SRC_READER)) \
 	$(addprefix $(SRC_DIR)/config/lexer/, $(SRC_LEXER)) \
 	$(addprefix $(SRC_DIR)/config/model/, $(SRC_MODEL)) \
 	$(addprefix $(SRC_DIR)/config/parser/, $(SRC_PARSER)) \

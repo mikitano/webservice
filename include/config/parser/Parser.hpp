@@ -6,7 +6,7 @@
 /*   By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/20 19:51:37 by mkitano           #+#    #+#             */
-/*   Updated: 2026/11/29 18:15:35 by mkitano          ###   ########.fr       */
+/*   Updated: 2026/11/30 01:31:53 by mkitano          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -46,6 +46,7 @@ class Parser {
 	public:
 		Parser();
 		Parser(const std::vector<Token>& tokens);
+		~Parser();
 
 		Config parse();
 };

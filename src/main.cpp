@@ -1,41 +1,42 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   main.cpp                                           :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/11/30 20:24:13 by mkitano           #+#    #+#             */
+/*   Updated: 2026/12/01 00:20:34 by mkitano          ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
 
-#include "config/lexer/Lexer.hpp"
-#include "config/parser/Parser.hpp"
 #include <iostream>
-#include <string>
-#include <vector>
 #include <exception>
+#include "config/reader/ConfigReader.hpp"
 
-int main()
+int main(int argc, char **argv)
 {
-    std::string content =
-        "server {\n"
-        "    listen 127.0.0.1:8080;\n"
-        "    location / {\n"
-        "        root ./www;\n"
-        "    }\n"
-        "}\n"
-        "server {\n"
-        "    listen 127.0.0.2:8080;\n"
-        "    location / {\n"
-        "        root ./second;\n"
-        "    }\n"
-        "}\n";
+	if (argc != 2)
+	{
+		std::cerr << "Usage: ./webserv <config_file>" << std::endl;
+		return 1;
+	}
+	try
+	{
+		ConfigReader reader(argv[1]);
+		Config config = reader.readConfig();
 
-    try
-    {
-        Lexer lexer;
-        std::vector<Token> tokens = lexer.tokenize(content);
+		std::cout << "Configuration loaded successfully!" << std::endl;
+		std::cout << "Number of servers: " << config.getServers().size() << std::endl;
+	}
+	catch (const std::exception& e)
+	{
+		std::cerr << "Webserv startup failed: " << e.what() << std::endl;
+		return 1;
+	}
+	// variável "config" -----> objeto local da classe Config :D
 
-        Parser parser(tokens);
-        Config config = parser.parse();
-
-        std::cout << "Parsing successful!" << std::endl;
-    }
-    catch (const std::exception& e)
-    {
-        std::cout << "Parsing failed: " << e.what() << std::endl;
-    }
-
-    return (0);
+	// add código do grupo
+	
+	return 0;
 }

@@ -6,7 +6,7 @@
 /*   By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/21 10:51:44 by mkitano           #+#    #+#             */
-/*   Updated: 2026/11/29 21:55:00 by mkitano          ###   ########.fr       */
+/*   Updated: 2026/12/01 00:11:52 by mkitano          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -125,6 +125,7 @@ void Parser::parseServerDirective(ServerConfig& server,const std::string& direct
 		std::string value = arguments[0];
 		if (value.empty())
 			error("Invalid client_max_body_size value", 0);
+
 		std::size_t multiplier = 1;
 		char suffix = value[value.size() - 1];
 
@@ -138,17 +139,22 @@ void Parser::parseServerDirective(ServerConfig& server,const std::string& direct
 			multiplier = 1024 * 1024;
 			value.erase(value.size() - 1);
 		}
-		std::stringstream ss(value);
-		std::size_t size;
-		char extra;
-
-		if (value.empty() || value[0] == '-' || value[0] == '+')
-  	  		error("Invalid client_max_body_size value", 0);
-		if (!(ss >> size) || (ss >> extra))
+		if (value.empty())
 			error("Invalid client_max_body_size value", 0);
+
+		std::size_t size = 0;
+		for (std::size_t i = 0; i < value.size(); i++)
+		{
+			if (value[i] < '0' || value[i] > '9')
+				error("Invalid client_max_body_size value", 0);
+			std::size_t digit = value[i] - '0';
+			if (size > (std::numeric_limits<std::size_t>::max() - digit) / 10)
+				error("client_max_body_size value is too large", 0);
+			size = size * 10 + digit;
+		}
 		if (size == 0)
 			error("client_max_body_size must be greater than zero", 0);
-		if (size > static_cast<std::size_t>(-1) / multiplier)
+		if (size > std::numeric_limits<std::size_t>::max() / multiplier)
 			error("client_max_body_size value is too large", 0);
 		server.setClientMaxBodySize(size * multiplier);
 	}
@@ -446,3 +452,5 @@ Config Parser::parse()
 		error("Configuration must contain at least one server", 0);
 	return config;
 }
+
+Parser::~Parser() {}
