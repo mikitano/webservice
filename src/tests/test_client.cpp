@@ -58,7 +58,8 @@ int	main()
 	
 
 	// /* --- cria o Client ja com tudo: fd, IP e porta --- */
-	Client	*client = new Client(clientFd, clientAddr);
+	std::size_t serverID = 1;
+	Client	*client = new Client(clientFd, serverID, clientAddr);
 
 	std::cout << "Client criado: fd = " << client->getFdClient()
 		<< ", remoteAddr = " << client->getInfo().getRemoteAddr()
