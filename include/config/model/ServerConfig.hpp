@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   ServerConfig.hpp                                   :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
+/*   By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 16:23:31 by mkitano           #+#    #+#             */
-/*   Updated: 2026/12/02 13:28:24 by namatias         ###   ########.fr       */
+/*   Updated: 2026/11/29 17:05:46 by mkitano          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -21,12 +21,15 @@
 
 class ServerConfig {
 	private:
-		int							_port;
 		std::string					_host;
+		int							_port;
 		std::vector<std::string>	_serverNames;
 		std::size_t					_clientMaxBodySize;
 		std::map<int, std::string>	_errorPages;
 		std::vector<LocationConfig>	_locations;
+
+		bool _hasListen;
+		bool _hasClientMaxBodySize;
 
 	public:
 		ServerConfig();
@@ -34,16 +37,19 @@ class ServerConfig {
 		ServerConfig& operator= (const ServerConfig& rhs);
 		~ServerConfig();
 
+		const std::string& getHost() const;
 		int getPort() const;
-		std::string getHost() const;
 		const std::vector<std::string>& getServerNames() const;
 		std::size_t getClientMaxBodySize() const;
 		const std::map<int, std::string>& getErrorPages() const;
         std::string getErrorPage(int code) const;
         const std::vector<LocationConfig>& getLocations() const;
 
+		bool hasListen() const;
+		bool hasClientMaxBodySize() const;
+		
+		void setHost(const std::string& host);
         void setPort(int port);
-		void setHost(std::string host);
         void setClientMaxBodySize(std::size_t size);
 
 		void addServerName(const std::string& name);

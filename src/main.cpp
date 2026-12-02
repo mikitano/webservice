@@ -3,60 +3,40 @@
 /*                                                        :::      ::::::::   */
 /*   main.cpp                                           :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
+/*   By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/11/08 11:31:01 by namatias          #+#    #+#             */
-/*   Updated: 2026/12/02 12:56:00 by namatias         ###   ########.fr       */
+/*   Created: 2026/11/30 20:24:13 by mkitano           #+#    #+#             */
+/*   Updated: 2026/12/01 00:20:34 by mkitano          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include <iostream>
-#include <vector>
-#include <utility>
-#include <cstdlib>
-#include <unistd.h>
-#include "network/SocketServer.hpp"
+#include <exception>
+#include "config/reader/ConfigReader.hpp"
 
-int main(int argc, char** argv) 
+int main(int argc, char **argv)
 {
-    std::vector<std::pair<std::string, int> >	configs;
-
-	if (argc == 1)
-		configs.push_back(std::make_pair("0.0.0.0", 8080));
-	else if (argc % 2 == 0)
+	if (argc != 2)
 	{
-		std::cerr << "Uso: ./webserv [host1 port1] [host2 port2] ..." << std::endl;
+		std::cerr << "Usage: ./webserv <config_file>" << std::endl;
 		return 1;
 	}
-	else
+	try
 	{
-		for (int i = 1; i < argc; i += 2)
-		{
-			std::string	host = argv[i];
-			int			port = std::atoi(argv[i + 1]);
-			configs.push_back(std::make_pair(host, port));
-		}
-	}
+		ConfigReader reader(argv[1]);
+		Config config = reader.readConfig();
 
-    std::vector<SocketServer*>	sockets;
-    try
+		std::cout << "Configuration loaded successfully!" << std::endl;
+		std::cout << "Number of servers: " << config.getServers().size() << std::endl;
+	}
+	catch (const std::exception& e)
 	{
-        for (size_t i = 0; i < configs.size(); ++i)
-		{
-			SocketServer*	sock = new SocketServer(configs[i].first, configs[i].second, i);
-			sockets.push_back(sock);
-			sock->createSocket();
-		}
-		sleep(20);
-    } catch (const std::exception& e)
-	{
-		std::cerr << "erro: " << e.what() << std::endl;
-		for (size_t i = 0; i < sockets.size(); ++i)
-			delete sockets[i];
+		std::cerr << "Webserv startup failed: " << e.what() << std::endl;
 		return 1;
 	}
+	// variável "config" -----> objeto local da classe Config :D
 
-	for (size_t i = 0; i < sockets.size(); ++i)
-		delete sockets[i];
+	// add código do grupo
+	
 	return 0;
 }

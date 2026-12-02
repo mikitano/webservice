@@ -6,7 +6,7 @@
 /*   By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/09 14:44:50 by mkitano           #+#    #+#             */
-/*   Updated: 2026/11/10 22:30:27 by mkitano          ###   ########.fr       */
+/*   Updated: 2026/11/29 17:36:02 by mkitano          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,7 +15,12 @@
 
 LocationConfig::LocationConfig()
 	: _autoindex(false),
+	  _clientMaxBodySize(0),
 	  _hasReturn(false),
+	  _hasRoot(false),
+	  _hasAutoindex(false),
+	  _hasUploadStore(false),
+	  _hasClientMaxBodySize(false),
 	  _returnCode(0) {}
 
 
@@ -35,7 +40,12 @@ LocationConfig& LocationConfig::operator=(const LocationConfig& rhs)
 		_autoindex = rhs._autoindex;
 		_uploadStore = rhs._uploadStore;
 		_cgi = rhs._cgi;
+		_clientMaxBodySize = rhs._clientMaxBodySize;
 		_hasReturn = rhs._hasReturn;
+		_hasRoot = rhs._hasRoot;
+		_hasAutoindex = rhs._hasAutoindex;
+		_hasUploadStore = rhs._hasUploadStore;
+		_hasClientMaxBodySize = rhs._hasClientMaxBodySize;
 		_returnCode = rhs._returnCode;
 		_returnUrl = rhs._returnUrl;
 	}
@@ -57,6 +67,26 @@ bool LocationConfig::isMethodAllowed(const std::string& method) const
 bool LocationConfig::hasReturn() const
 {
 	return (_hasReturn);
+}
+
+bool LocationConfig::hasRoot() const
+{
+	return (_hasRoot);
+}
+
+bool LocationConfig::hasAutoindex() const
+{
+	return (_hasAutoindex);
+}
+
+bool LocationConfig::hasUploadStore() const
+{
+	return (_hasUploadStore);
+}
+
+bool LocationConfig::hasClientMaxBodySize() const
+{
+	return (_hasClientMaxBodySize);
 }
 
 // getters
@@ -106,6 +136,11 @@ const std::string& LocationConfig::getReturnUrl() const
 	return (_returnUrl);
 }
 
+std::size_t LocationConfig::getClientMaxBodySize() const
+{
+	return (_clientMaxBodySize);
+}
+
 // setters
 
 void LocationConfig::setPath(const std::string& path)
@@ -115,16 +150,19 @@ void LocationConfig::setPath(const std::string& path)
 
 void LocationConfig::setRoot(const std::string& root)
 {
+	_hasRoot = true;
 	_root = root;
 }
 
 void LocationConfig::setAutoindex(bool autoindex)
 {
+	_hasAutoindex = true;
 	_autoindex = autoindex;
 }
 
 void LocationConfig::setUploadStore(const std::string& path)
 {
+	_hasUploadStore = true;
 	_uploadStore = path;
 }
 
@@ -133,6 +171,12 @@ void LocationConfig::setReturn(int code, const std::string& url)
 	_hasReturn = true;
 	_returnCode = code;
 	_returnUrl = url;
+}
+
+void LocationConfig::setClientMaxBodySize(std::size_t size)
+{
+	_hasClientMaxBodySize = true;
+	_clientMaxBodySize = size;
 }
 
 // adders

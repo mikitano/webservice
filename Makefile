@@ -6,7 +6,7 @@
 #    By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/11/14 10:57:02 by namatias          #+#    #+#              #
-#    Updated: 2026/12/02 16:28:13 by namatias         ###   ########.fr        #
+#    Updated: 2026/12/02 17:39:00 by namatias         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
@@ -21,53 +21,25 @@ CXXFLAGS = -Wall -Wextra -Werror -std=c++98
 CPPFLAGS = -I$(INC_DIR)
 DEPFLAGS = -MMD -MP
 
-OBJ_DIR = ./obj/
-INC_DIR = ./include/
-SRC_DIR = ./src/
+OBJ_DIR = ./obj
+INC_DIR = ./include
+SRC_DIR = ./src
 
 ################################################################################
 #                              SOURCE FILES                                    #
 ################################################################################
 
-NETWORK_FILES = network/Client.cpp \
-                network/ClientInfo.cpp \
-                network/LoopingEvent.cpp \
-                network/Server.cpp \
-                network/SocketServer.cpp \
-                network/Signal.cpp
+# Busca todos os arquivos .cpp recursivamente
+# Apagar as linhas 35 e 36 quando o CGI estiver compilando
+SRCS := $(shell find $(SRC_DIR) -type f -name "*.cpp" \
+	! -path "$(SRC_DIR)/cgi/*" \
+	! -path "$(SRC_DIR)/http/*")
 
-UTILS_FILES = utils/Logger.cpp \
-              utils/Utils.cpp
+# Mapeia os arquivos .cpp para seus respectivos .o
+OBJS := $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(SRCS))
 
-HTTP_FILES = http/HttpRequest.cpp \
-             http/HttpResponse.cpp \
-             http/HttpSession.cpp \
-             http/MimeTypes.cpp \
-             http/MultipartParser.cpp \
-             http/RequestHandler.cpp
-
-CGI_FILES = cgi/CgiAdapter.cpp \
-            cgi/CgiEnv.cpp \
-            cgi/CgiHandler.cpp \
-            cgi/CgiOutputParser.cpp \
-            cgi/PathResolver.cpp
-
-CONFIG_FILES = config/lexer/Lexer.cpp \
-               config/lexer/Token.cpp \
-               config/model/Config.cpp \
-               config/model/LocationConfig.cpp \
-               config/model/ServerConfig.cpp
-
-SRC_FILES = main.cpp \
-            $(CONFIG_FILES) \
-            $(NETWORK_FILES) \
-            $(UTILS_FILES) \
-#             $(HTTP_FILES)
-#             $(CGI_FILES)
-
-SRCS = $(addprefix $(SRC_DIR), $(SRC_FILES))
-OBJS = $(addprefix $(OBJ_DIR), $(SRC_FILES:.cpp=.o))
-DEPS = $(OBJS:.o=.d)
+# Arquivos de dependências
+DEPS := $(OBJS:.o=.d)
 
 ################################################################################
 #                              CONFIGURATION                                   #
@@ -107,8 +79,8 @@ $(NAME): $(OBJS)
 	@$(CXX) $(CXXFLAGS) $(OBJS) -o $(NAME)
 	@echo "[$(GREEN)OK$(RESET)] $(NAME) COMPILED!"
 
-# Compile source files and generate dependency files
-$(OBJ_DIR)%.o: $(SRC_DIR)%.cpp
+# Compila source files e gera os arquivos de dependencias
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
 	@mkdir -p $(dir $@)
 	@$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(DEPFLAGS) -c $< -o $@
 	@echo "[$(GREEN)OK$(RESET)] OBJS COMPILED $<"
