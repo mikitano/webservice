@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   ServerConfig.cpp                                   :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+        */
+/*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/09 14:44:59 by mkitano           #+#    #+#             */
-/*   Updated: 2026/11/11 22:32:25 by mkitano          ###   ########.fr       */
+/*   Updated: 2026/12/02 14:38:33 by namatias         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,6 +14,7 @@
 
 ServerConfig::ServerConfig()
 	: _port(0),
+	  _host("0.0.0.0"),
 	  _clientMaxBodySize(0) {}
 
 ServerConfig::ServerConfig(const ServerConfig& copy)
@@ -26,6 +27,7 @@ ServerConfig& ServerConfig::operator=(const ServerConfig& rhs)
 	if (this != &rhs)
 	{
 		_port = rhs._port;
+		_host = rhs._host;
 		_serverNames = rhs._serverNames;
 		_clientMaxBodySize = rhs._clientMaxBodySize;
 		_errorPages = rhs._errorPages;
@@ -41,6 +43,11 @@ ServerConfig::~ServerConfig() {}
 int ServerConfig::getPort() const
 {
 	return (_port);
+}
+
+std::string ServerConfig::getHost() const
+{
+	return (_host);
 }
 
 const std::vector<std::string>& ServerConfig::getServerNames() const
@@ -78,6 +85,11 @@ const std::vector<LocationConfig>& ServerConfig::getLocations() const
 void ServerConfig::setPort(int port)
 {
 	_port = port;
+}
+
+void ServerConfig::setHost(std::string host)
+{
+	_host = host;
 }
 
 void ServerConfig::setClientMaxBodySize(std::size_t size)

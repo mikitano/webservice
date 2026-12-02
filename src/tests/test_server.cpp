@@ -72,7 +72,6 @@
 //        -> "All heap blocks were freed" e só os fds 0,1,2 abertos no fim
 // ============================================================================
 
-#include <csignal>
 #include <cstdlib>
 #include <exception>
 #include <iostream>
@@ -83,9 +82,10 @@
 static Config buildMockConfig(int argc, char** argv) {
 	Config config;
 
-	for (int i = 1; i < argc; ++i) {
+	for (int i = 1; i < argc; i += 2) {
 		ServerConfig server;
-		server.setPort(std::atoi(argv[i]));
+		server.setPort(std::atoi(argv[i + 1]));
+		server.setHost(argv[i]);
 		server.addServerName("localhost");
 		config.addServer(server);
 	}
