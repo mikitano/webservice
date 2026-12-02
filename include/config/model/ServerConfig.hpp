@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   ServerConfig.hpp                                   :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: mkitano <mkitano@student.42sp.org.br>      +#+  +:+       +#+        */
+/*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 16:23:31 by mkitano           #+#    #+#             */
-/*   Updated: 2026/11/12 02:47:40 by mkitano          ###   ########.fr       */
+/*   Updated: 2026/12/02 13:28:24 by namatias         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -22,6 +22,7 @@
 class ServerConfig {
 	private:
 		int							_port;
+		std::string					_host;
 		std::vector<std::string>	_serverNames;
 		std::size_t					_clientMaxBodySize;
 		std::map<int, std::string>	_errorPages;
@@ -34,6 +35,7 @@ class ServerConfig {
 		~ServerConfig();
 
 		int getPort() const;
+		std::string getHost() const;
 		const std::vector<std::string>& getServerNames() const;
 		std::size_t getClientMaxBodySize() const;
 		const std::map<int, std::string>& getErrorPages() const;
@@ -41,6 +43,7 @@ class ServerConfig {
         const std::vector<LocationConfig>& getLocations() const;
 
         void setPort(int port);
+		void setHost(std::string host);
         void setClientMaxBodySize(std::size_t size);
 
 		void addServerName(const std::string& name);

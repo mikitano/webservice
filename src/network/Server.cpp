@@ -6,7 +6,7 @@
 /*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/23 17:32:15 by namatias          #+#    #+#             */
-/*   Updated: 2026/11/28 15:45:51 by namatias         ###   ########.fr       */
+/*   Updated: 2026/12/02 13:19:43 by namatias         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -50,10 +50,11 @@ void	Server::initListener()
 	for (size_t i = 0; i < this->_servers.size(); i++)
 	{
 		int port = this->_servers[i].getPort();
-		SocketServer *sock = new SocketServer(port, i);
+		std::string host = this->_servers[i].getHost();
+		SocketServer *sock = new SocketServer(host, port, i);
 		try
 		{
-			sock->initSocket();
+			sock->createSocket();
 		}
 		catch(const std::exception& e)
 		{
@@ -336,6 +337,8 @@ void	Server::processRequest(int fd)
 	std::string	body = "webserv: connection OK\n";
 	std::string	response = "HTTP/1.1 200 OK\r\n";
 
+	if (client->getRequest().compare(0, 8, "GET /big") == 0)
+		body.assign(5 * 1024 * 1024, 'x');
 	if (closeAfter)
 		connection = "close";
 	response += "Content-Type: text/plain\r\n";

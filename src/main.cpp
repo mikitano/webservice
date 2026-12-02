@@ -6,26 +6,57 @@
 /*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/08 11:31:01 by namatias          #+#    #+#             */
-/*   Updated: 2026/11/28 14:43:00 by namatias         ###   ########.fr       */
+/*   Updated: 2026/12/02 12:56:00 by namatias         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
-#include <cstdlib>
 #include <iostream>
-#include <unistd.h>  
+#include <vector>
+#include <utility>
+#include <cstdlib>
+#include <unistd.h>
 #include "network/SocketServer.hpp"
 
-int main(int argc, char** argv) {
-	int port = (argc > 1) ? std::atoi(argv[1]) : 8080;
+int main(int argc, char** argv) 
+{
+    std::vector<std::pair<std::string, int> >	configs;
+
+	if (argc == 1)
+		configs.push_back(std::make_pair("0.0.0.0", 8080));
+	else if (argc % 2 == 0)
+	{
+		std::cerr << "Uso: ./webserv [host1 port1] [host2 port2] ..." << std::endl;
+		return 1;
+	}
+	else
+	{
+		for (int i = 1; i < argc; i += 2)
+		{
+			std::string	host = argv[i];
+			int			port = std::atoi(argv[i + 1]);
+			configs.push_back(std::make_pair(host, port));
+		}
+	}
+
+    std::vector<SocketServer*>	sockets;
     try
 	{
-        SocketServer sock(port, 1);
-        sock.initSocket();          // é aqui que o socket é criado de verdade
-        // while (true)
-            sleep(5);               // só para manter o programa vivo
-    } catch (const std::exception& e) {
-        std::cerr << "erro: " << e.what() << std::endl;
-        return 1;
-    }
+        for (size_t i = 0; i < configs.size(); ++i)
+		{
+			SocketServer*	sock = new SocketServer(configs[i].first, configs[i].second, i);
+			sockets.push_back(sock);
+			sock->createSocket();
+		}
+		sleep(20);
+    } catch (const std::exception& e)
+	{
+		std::cerr << "erro: " << e.what() << std::endl;
+		for (size_t i = 0; i < sockets.size(); ++i)
+			delete sockets[i];
+		return 1;
+	}
+
+	for (size_t i = 0; i < sockets.size(); ++i)
+		delete sockets[i];
 	return 0;
 }
