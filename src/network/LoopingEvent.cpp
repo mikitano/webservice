@@ -6,7 +6,7 @@
 /*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/14 17:51:53 by namatias          #+#    #+#             */
-/*   Updated: 2026/11/28 15:04:00 by namatias         ###   ########.fr       */
+/*   Updated: 2026/12/02 21:13:36 by namatias         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,13 +16,9 @@
 LoopingEvent::LoopingEvent(){}
 LoopingEvent::~LoopingEvent(){}
 
-void	LoopingEvent::addFdPoll(int fd)
-{
-	addFdPoll(fd, POLLIN);
-}
 
 /*
-** Quando um fd já nasce com o POLLOUT (cgi)
+** Para fds que nao nascem so com POLLIN (pipes do cgi: stdin = POLLOUT, stdout = POLLIN)
 */
 void	LoopingEvent::addFdPoll(int fd, short event)
 {
@@ -32,10 +28,6 @@ void	LoopingEvent::addFdPoll(int fd, short event)
 	if (findIndex(fd) >= 0)
 		return;
 
-	/*
-	** Struc pollfd construida pela biblioteca poll.h
-	** Os 3 campos sao de preenchimento manual e obrigatorio
-	*/
 	struct pollfd newFd;
 	newFd.fd = fd;
 	newFd.events = event;
@@ -50,31 +42,32 @@ void	LoopingEvent::removeFd(int fd)
 	** Verificamos se esse fd ainda existe ou já foi fechado
 	** Se existir apagamos a posiçao em q ele esta (index = findIndex)
 	*/
-	if (findIndex(fd) >= 0)
-		_pollFds.erase(_pollFds.begin() + findIndex(fd));
+	int	index = findIndex(fd);
+	if (index >= 0)
+		_pollFds.erase(_pollFds.begin() + index);
 
 	/*
-	** Tambem retiramos da lista de Fds que estavam aguardando uma açao
+	** Tambem avisamos a lista de Fds que estavam aguardando uma açao
 	*/
 	for (size_t i = 0; i < _ready.size(); i++)
 	{
 		if (_ready[i]._fd == fd)
 		{
-			_ready.erase(_ready.begin() + i);
+			_ready[i]._fd = -1;
 			break;
 		}
 	}
 }
 
-void	LoopingEvent::setPollIn(int fd, bool enable)
+void	LoopingEvent::setEvent(int fd, short flag, bool enable)
 {
 	/*
 	** Verificamos se o _pollFds está monitorando esse fd
-	** Alteramos o valor dele no _pollFds
 	*/
-	if (findIndex(fd) < 0)
+	int	index = findIndex(fd);
+	if (index < 0)
 	{
-		Logger::log(Logger::DEBUG, "setPollIn: failed to find fd");
+		Logger::log(Logger::DEBUG, "setEvent: failed to find fd");
 		return ;
 	}
 
@@ -83,44 +76,23 @@ void	LoopingEvent::setPollIn(int fd, bool enable)
 	** os operadores usados nesse passo ligam ou desligam um bit do campo events
 	** sem mexer nos outros.
 	** _pollFds[index].events -> local onde nossa flag de evento fica armazenada
-	** |= representa OR -> liga o POLLIN
-	** &= ~(AND + NOT) desliga o POLLIN
+	** |= liga a flag (POLLIN ou POLLOUT)
+	** &= ~(AND + NOT) desliga a flag
 	*/
 	if (enable)
-		_pollFds[findIndex(fd)].events |= POLLIN;
+		_pollFds[index].events |= flag;
 	else
-		_pollFds[findIndex(fd)].events &= ~POLLIN;
+		_pollFds[index].events &= ~flag;
+}
+
+void	LoopingEvent::setPollIn(int fd, bool enable)
+{
+	setEvent(fd, POLLIN, enable);
 }
 
 void	LoopingEvent::setPollOut(int fd, bool enable)
 {
-	/*
-	** Verificamos se o _pollFds está monitorando esse fd
-	** Alteramos o valor dele no _pollFds
-	*/
-	if (findIndex(fd) < 0)
-	{
-		Logger::log(Logger::DEBUG, "setPollOut: failed to find fd");
-		return ;
-	}
-
-	if (enable)
-		_pollFds[findIndex(fd)].events |= POLLOUT;
-	else
-		_pollFds[findIndex(fd)].events &= ~POLLOUT;
-}
-
-
-bool	LoopingEvent::hasFd(int fd) const
-{
-	if (findIndex(fd) < 0)
-		return (false);
-	return (true);
-}
-
-size_t	LoopingEvent::size(void) const
-{
-	return (_pollFds.size());
+	setEvent(fd, POLLOUT, enable);
 }
 
 /*
@@ -163,13 +135,6 @@ int	LoopingEvent::wait(int timeoutMs)
 		if (reventPoll == 0)
 			continue ;
 
-		/*
-		** (reventPoll & MACRO) faz um betwise entre os 2  comparando os valores
-		** equivalente a um == , porem como pode vir mais de um macro no revent precisamos usar &
-		**
-		** a comparaçap com != 0 , faz o resultado final ser 0 ou 1 (true ou false)
-		** os erros serão checados apenas no looping do server, ao percorrer o _ready
-		*/
 		FdEvent eventPoll;
 		eventPoll._fd = _pollFds[i].fd;
 		eventPoll._readable = (reventPoll & POLLIN) != 0;
@@ -190,7 +155,7 @@ int	LoopingEvent::findIndex(int fd) const
 	return (-1);
 }
 
-const std::vector<LoopingEvent::FdEvent>	LoopingEvent::getReady() const
+const std::vector<LoopingEvent::FdEvent>&	LoopingEvent::getReady() const
 {
 	return (_ready);
 }

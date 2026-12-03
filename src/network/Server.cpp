@@ -6,7 +6,7 @@
 /*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/23 17:32:15 by namatias          #+#    #+#             */
-/*   Updated: 2026/12/02 13:19:43 by namatias         ###   ########.fr       */
+/*   Updated: 2026/12/02 22:03:48 by namatias         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -19,19 +19,20 @@
 #include <sys/socket.h>
 
 
-Server::Server(const std::vector<ServerConfig>& Servers) 
+Server::Server(const std::vector<ServerConfig>& servers): _servers(servers)
 {
-	for (size_t i = 0; i < Servers.size(); i++)
-	{
-		this->_servers.push_back(Servers[i]);
-	}
 	Logger::log(Logger::DEBUG, 
 		Utils::itoa(_servers.size()) + " server block(s) loaded");
 }
 
 Server::~Server()
 {
-	Server::stop();
+	Logger::log(Logger::SERVER, "Closing Server");
+
+	cleanClientList();
+	cleanSocketServer();
+
+	Logger::log(Logger::SERVER, "Server Closed");
 }
 
 void	Server::init()
@@ -56,7 +57,7 @@ void	Server::initListener()
 		{
 			sock->createSocket();
 		}
-		catch(const std::exception& e)
+		catch(...)
 		{
 			delete sock;
 			throw ;
@@ -68,24 +69,9 @@ void	Server::initListener()
 
 void	Server::run()
 {
-	try
-	{
-		Server::init();
-		Server::coreLooping();		
-	}
-	catch(...) { throw; }
+	Server::init();
+	Server::coreLooping();
 }
-
-/*
-** Loop principal.
-**  1 - wait(1000): espera no poll (ATÉ 1s) e preenche _ready
-**      - > 0 -> fds aguardando alguma açao
-**		- = 0 -> timeout
-**		- < 0 -> o poll falhou ou Ctrl + C foi pressionado
-**      		- SE foi sinal -> limpa o ready, volta pro while
-**  2 - dispatchEvent() para cada fd pronto
-**  3 - checkTimeout(): fecha clientes ociosos, mesmo sem nenhum evento
-*/
 
 void	Server::coreLooping()
 {
@@ -94,9 +80,12 @@ void	Server::coreLooping()
 		int pollEvent = this->_loop.wait(1000);
 		if (pollEvent > 0)
 		{
-			const std::vector<LoopingEvent::FdEvent> ready = _loop.getReady();
+			const std::vector<LoopingEvent::FdEvent>& ready = _loop.getReady();
 			for (size_t i = 0; i < ready.size(); i++)
-				dispatchEvent(ready[i]);
+			{
+				if (ready[i]._fd >= 0)
+					dispatchEvent(ready[i]);
+			}
 		}
 		checkTimeout(std::time(NULL));
 	}
@@ -104,14 +93,6 @@ void	Server::coreLooping()
 	Logger::log(Logger::SERVER, "Shutdown requested");
 }
 
-/*
-** Decide o que fazer com o fd pronto
-**  1 - Socket Server é um listener: só aceita cliente novo (nunca le nem escreve)
-**  2 - fd que nao esta mais em _clients: ja foi fechado nesta volta
-**  3 - cliente: le, depois escreve, depois trata o erro.
-**      Cada handler devolve false se fechou o cliente (nao usar mais).
-**      Ler antes do erro evita perder dados que vieram junto com o HUP.
-*/
 void	Server::dispatchEvent(const LoopingEvent::FdEvent &event)
 {
 	int fd = event._fd;
@@ -122,6 +103,17 @@ void	Server::dispatchEvent(const LoopingEvent::FdEvent &event)
 			acceptClient(fd);
 		return ;
 	}
+
+	/*
+	** Lida com os eventos do CGI
+	*/
+	std::map<int, int>::iterator cgi = _cgiFds.find(fd);
+	if (cgi != _cgiFds.end())
+	{
+		handleCgiEvent(cgi->second, event);
+		return ;
+	}
+
 	if (!this->_clients.count(fd))
 		return ;
 	if (event._readable && !handleReceive(fd))
@@ -132,9 +124,6 @@ void	Server::dispatchEvent(const LoopingEvent::FdEvent &event)
 		cleanClientFd(fd, "poll hangup/error");
 }
 
-/*
-** Interações Server <-> Client
-*/
 void	Server::acceptClient(int fdServer)
 {
 	std::map<int, SocketServer*>::iterator serverID;
@@ -177,9 +166,14 @@ void	Server::addClient(int fd, size_t serverID,
 	try
 	{
 		client = new Client(fd, serverID, addr);
+		// TODO(HttpSession): criar a sessao aqui
 	}
 	catch (...)
 	{
+		if (client)
+			delete client;
+		else
+			close(fd);
 		close(fd);
 		Logger::log(Logger::ERROR, "Failed to create client");
 		return ;
@@ -189,65 +183,134 @@ void	Server::addClient(int fd, size_t serverID,
 }
 
 /*
-** Os dois handlers so sao chamados depois de _clients.count(fd).
-** Devolvem true se o cliente continua vivo e false se foi fechado.
+** recv do cliente. Entrega os bytes para a HttpSession (parte do Breno).
+**  bytes < 0  -> erro: fecha o cliente (sem olhar errno)
+**  bytes == 0 -> cliente parou de enviar, mas pode querer a resposta:
+**                nao fecha, so para de pedir POLLIN
+**  bytes > 0  -> atualiza atividade e entrega os bytes
+** Devolve false se o cliente foi fechado.
 */
-
-// **- ready[i]._readable = Chama o RECV()
-// **	- < 0 indica desconexao ou erro -> cleanClientFd() + return ;
-// **	- Deu td certo -> verifica se chegou completa
 bool	Server::handleReceive(int fd)
 {
-	Client *client = this->_clients[fd];
+	Client	*client = this->_clients[fd];
+	char	buffer[4096];
+	ssize_t	bytes = recv(fd, buffer, sizeof(buffer), 0);
 
-	if(!client->receive())
+	if (bytes < 0)
 	{
-		cleanClientFd(fd, "connection closed on read");
+		cleanClientFd(fd, "recv failed");
 		return (false);
 	}
-	if (client->hasPendingResponse() || !client->hasCompleteRequest())
-		return (true);
-	processRequest(fd);
+	if (bytes == 0)
+	{
+		this->_loop.setPollIn(fd, false);
+		// TODO(HttpSession): session->onPeerClosed();
+	}
+	else
+	{
+		client->updateActivity();
+		// TODO(HttpSession): session->onReceive(buffer, bytes);
+	}
+	return (syncClient(fd));
+}
+
+/*
+** send para o cliente com o que a HttpSession deixou pronto.
+**  bytes <= 0 -> erro: fecha o cliente (sem olhar errno)
+**  bytes > 0  -> pode ser envio parcial: avisa a sessao quantos foram
+** Devolve false se o cliente foi fechado.
+*/
+bool	Server::handleResponse(int fd)
+{
+	Client	*client = this->_clients[fd];
+
+	// TODO(HttpSession): trocar o placeholder por
+	//   const std::string &out = session->getOutput();
+	const std::string	out;
+
+	if (!out.empty())
+	{
+		ssize_t	bytes = send(fd, out.data(), out.size(), 0);
+
+		if (bytes <= 0)
+		{
+			cleanClientFd(fd, "send failed");
+			return (false);
+		}
+		client->updateActivity();
+		// TODO(HttpSession): session->onSent(bytes);
+	}
+	return (syncClient(fd));
+}
+
+/*
+** Mantem o poll igual aos pipes que a sessao tem agora.
+** Remove os pipes do cliente que sumiram (-1) e adiciona os novos.
+** Com (-1, -1) remove todos (usado no fechamento do cliente).
+*/
+void	Server::updateCgiFds(int clientFd, int cgiIn, int cgiOut)
+{
+	std::map<int, int>::iterator it = _cgiFds.begin();
+
+	while (it != _cgiFds.end())
+	{
+		std::map<int, int>::iterator cur = it++;
+
+		if (cur->second != clientFd || cur->first == cgiIn
+			|| cur->first == cgiOut)
+			continue ;
+		_loop.removeFd(cur->first);
+		_cgiFds.erase(cur);
+	}
+	if (cgiIn >= 0 && !_cgiFds.count(cgiIn))
+	{
+		_loop.addFdPoll(cgiIn, POLLOUT);
+		_cgiFds[cgiIn] = clientFd;
+	}
+	if (cgiOut >= 0 && !_cgiFds.count(cgiOut))
+	{
+		_loop.addFdPoll(cgiOut, POLLIN);
+		_cgiFds[cgiOut] = clientFd;
+	}
+}
+
+/*
+** Roda depois de QUALQUER chamada a sessao. Devolve false se fechou o cliente.
+*/
+bool	Server::syncClient(int fd)
+{
+	// TODO(HttpSession): descomentar quando a sessao existir
+	// HttpSession *s = _clients[fd]->getSession();
+	// _loop.setPollOut(fd, s->hasOutput());
+	// updateCgiFds(fd, s->getCgiStdinFd(), s->getCgiStdoutFd());
+	// if (s->shouldClose())
+	// {
+	// 	cleanClientFd(fd, "session closed");
+	// 	return (false);
+	// }
+	(void)fd;
 	return (true);
 }
 
-// **- ready[i]._writable = verifica se cliente ainda existe (pode ter desconectado)
-// **	- Chama SEND()
-// **		- < 0 -> cleanClientFd + return;
-// **		- SE consumiu td buffer de resposta -> _loop.setPollOut(fd, false) + Att tmp atividade
-// **		- Incompleto -> salva oq veio no buffer e da return para ele voltar pro poll
-bool	Server::handleResponse(int fd)
+void	Server::handleCgiEvent(int clientFd, const LoopingEvent::FdEvent &event)
 {
-	Client				*client = this->_clients[fd];
-	Client::SendStatus	status = client->sendResponse();
-
-	if (status == Client::SEND_ERROR)
-	{
-		cleanClientFd(fd, "send failed");
-		return (false);
-	}
-	if (status == Client::SEND_PARTIAL)
-		return (true);
-
-	this->_loop.setPollOut(fd, false);
-	if (client->closeAfterResponse())
-	{
-		cleanClientFd(fd, "response sent");
-		return (false);
-	}
-	client->resetForNextRequest();
-	if (client->hasCompleteRequest())
-		processRequest(fd);
-	return (true);	
+	if (!_clients.count(clientFd))
+		return ;
+	// TODO(HttpSession): session->onCgiEvent(event._fd, event._readable,
+	//                                        event._writable, event._error);
+	(void)event;
+	syncClient(clientFd);
 }
 
 void	Server::cleanClientFd(int fdClient, const std::string warning)
 {
-	if (_loop.hasFd(fdClient))
-		_loop.removeFd(fdClient); 
+	_loop.removeFd(fdClient); 
 
 	std::map<int, Client*>::iterator target = _clients.find(fdClient);
+	if (target == _clients.end())
+		return ;
 
+	updateCgiFds(fdClient, -1, -1);
 	delete	target->second;
 	_clients.erase(target);
 	
@@ -257,36 +320,35 @@ void	Server::cleanClientFd(int fdClient, const std::string warning)
 
 void	Server::checkTimeout(time_t now)
 {
-	std::map<int, Client*>::iterator client = _clients.begin();
+	std::map<int, Client*>::iterator it = _clients.begin();
 
-	while (client != _clients.end())
+	while (it != _clients.end())
 	{
-		std::map<int, Client*>::iterator current = client++;
+		std::map<int, Client*>::iterator cur = it++;
 
-		if (current->second->isTimedOut(now, CLIENT_TIMEOUT))
-			Server::cleanClientFd(current->first, "timeout");
+		int		fd = cur->first;
+		Client	*client = cur->second;
+
+		// TODO(HttpSession): session->checkTimeout();  (504 do CGI)
+		if (!syncClient(fd))
+			continue ;
+		// TODO(HttpSession): if (session->isWaitingCgi()) continue ;
+		if (client->isTimedOut(now, CLIENT_TIMEOUT))
+		{
+			// TODO(HttpSession): trocar a linha abaixo por
+			//   session->onClientTimeout(); client->updateActivity();
+			//   syncClient(fd);
+			cleanClientFd(fd, "timeout");
+		}
 	}
-}
-
-/*
-** Limpar todos o std::map e std::vector da nossa classe
-*/
-void	Server::stop()
-{
-	Logger::log(Logger::SERVER, "Closing Server");
-	
-	cleanClientList();
-	cleanSocketServer();
-
-	Logger::log(Logger::SERVER, "Server Closed");
 }
 
 void	Server::cleanSocketServer()
 {
-	std::map<int, SocketServer*>::iterator client;
-	for (client = _socketServer.begin(); client != _socketServer.end(); client++)
+	std::map<int, SocketServer*>::iterator listener;
+	for (listener = _socketServer.begin(); listener != _socketServer.end(); listener++)
 	{
-		delete client->second;
+		delete listener->second;
 	}
 
 	Logger::log(Logger::SERVER, 
@@ -305,50 +367,5 @@ void	Server::cleanClientList()
 	Logger::log(Logger::SERVER, 
 		"Closed " + Utils::itoa(_clients.size()) + " client(s)");
 	this->_clients.clear();
-}
-
-
-
-/*
-** PROVISORIO: responde 200 fixo para testar o fluxo de ponta a ponta.
-** RETIRAR APOS CGI
-*/
-bool	Server::wantsClose(const std::string &request)
-{
-	std::string	lower;
-
-	for (size_t i = 0; i < request.size(); i++)
-		lower += static_cast<char>(
-			std::tolower(static_cast<unsigned char>(request[i])));
-	if (lower.find("connection: close") != std::string::npos)
-		return (true);
-
-	size_t	eol = lower.find("\r\n");
-	if (eol == std::string::npos || eol < 8)
-		return (false);
-	return (lower.compare(eol - 8, 8, "http/1.0") == 0);
-}
-
-void	Server::processRequest(int fd)
-{
-	Client		*client = this->_clients[fd];
-	bool		closeAfter = wantsClose(client->getRequest());
-	std::string	connection = "keep-alive";
-	std::string	body = "webserv: connection OK\n";
-	std::string	response = "HTTP/1.1 200 OK\r\n";
-
-	if (client->getRequest().compare(0, 8, "GET /big") == 0)
-		body.assign(5 * 1024 * 1024, 'x');
-	if (closeAfter)
-		connection = "close";
-	response += "Content-Type: text/plain\r\n";
-	response += "Content-Length: "
-		+ Utils::itoa(static_cast<int>(body.size())) + "\r\n";
-	response += "Connection: " + connection + "\r\n\r\n";
-	response += body;
-
-	client->setResponse(response, closeAfter);
-	this->_loop.setPollOut(fd, true);
-	Logger::log(Logger::DEBUG,
-		"fd=" + Utils::itoa(fd) + ": request complete, response queued");
+	this->_cgiFds.clear();
 }

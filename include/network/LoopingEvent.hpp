@@ -13,27 +13,24 @@ class LoopingEvent
 {
 	public:
 		/*
-		** Fd a ser processado pelo recv/send
+		** Evento pronto (cliente, listener ou pipe do cgi).
 		*/
 		struct FdEvent
 		{
-			int		_fd;
+			int		_fd;			//-1 -> ignora no looping
 			bool	_readable;		// ler -> pollin
 			bool	_writable;		// escrever -> pollout
 			bool	_error;			// POLLERR, POLLHUP ou POLLNVAL
 		};
 
-		void	addFdPoll(int fd);
-		void	addFdPoll(int fd, short event);
-		void	removeFd(int fd);
-		void	setPollIn(int fd, bool enable);
-		void	setPollOut(int fd, bool enable);
-
-		bool	hasFd(int fd) const;
-		size_t	size(void) const;
 		
+		void	addFdPoll(int fd, short event = POLLIN);
+		void	setPollIn(int, bool);
+		void	setPollOut(int, bool);
+		void	removeFd(int);
+
 		int							wait(int timeoutMs);
-		const std::vector<FdEvent>	getReady(void) const;
+		const std::vector<FdEvent>&	getReady() const;
 
 		LoopingEvent();
 		~LoopingEvent();
@@ -42,7 +39,8 @@ class LoopingEvent
 		std::vector<struct pollfd>				_pollFds;
 		std::vector<LoopingEvent::FdEvent>		_ready;
 		
-		int	findIndex(int fd) const;
+		int		findIndex(int) const;
+		void	setEvent(int, short, bool);
 
 		LoopingEvent(const LoopingEvent&);
 		LoopingEvent&	operator=(const LoopingEvent&);

@@ -6,7 +6,7 @@
 /*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/21 18:05:56 by namatias          #+#    #+#             */
-/*   Updated: 2026/11/28 15:01:24 by namatias         ###   ########.fr       */
+/*   Updated: 2026/12/02 22:15:02 by namatias         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -20,6 +20,8 @@
 
 #define CLIENT_TIMEOUT 60
 
+class HttpSession;
+
 class Client
 {
 	private:
@@ -27,14 +29,7 @@ class Client
 		size_t			_serverID;
 		ClientInfo		_info;
 		std::time_t		_lastActivity;
-
-		/*
-		** Temporario ate ter CGI
-		*/
-		std::string _recvBuffer;
-		std::string _sendBuffer;
-		size_t		_sendOffset;
-		bool		_closeAfter;
+		HttpSession*	_session;
 
 		Client();
 		Client(const Client&);
@@ -43,7 +38,7 @@ class Client
 	public:
 		~Client();
 
-		Client(int, size_t, struct sockaddr_in);
+		Client(int, size_t, const struct sockaddr_in&);
 		
 		int					getFdClient() const;
 		const ClientInfo&	getInfo() const;
@@ -52,20 +47,8 @@ class Client
 		void	updateActivity();
 		bool	isTimedOut(time_t now, time_t timeoutSec) const;
 
-		/*
-		** Temporario ate ter CGI
-		*/
-		enum SendStatus	{ SEND_ERROR, SEND_PARTIAL, SEND_DONE };
-		bool			receive();
-		bool			hasCompleteRequest() const;
-		std::string		getRequest() const;
-
-		void			setResponse(const std::string&, bool);
-		bool			hasPendingResponse() const;
-		SendStatus		sendResponse();
-		bool			closeAfterResponse() const;
-		void			resetForNextRequest();
+		HttpSession*	getSession() const;
+		void			setSession(HttpSession*);
 };
-
 
 #endif

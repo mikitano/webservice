@@ -6,7 +6,7 @@
 /*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/23 16:21:09 by namatias          #+#    #+#             */
-/*   Updated: 2026/11/28 15:46:06 by namatias         ###   ########.fr       */
+/*   Updated: 2026/12/02 21:09:47 by namatias         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -37,10 +37,31 @@ class Server
 		std::vector<ServerConfig>		_servers;
 		std::map<int, SocketServer*>	_socketServer;
 		std::map<int, Client*>			_clients;
-		
-		
-//----------------add mapa para os fds do CGI ---- Decidir como vai funcionar com o Breno!!----------//
+		std::map<int, int>				_cgiFds; // fd do pipe do CGI -> fd do cliente dono
 
+		void	init();
+		void	initListener();
+		void	coreLooping();
+		void	dispatchEvent(const LoopingEvent::FdEvent&);
+		
+		void	acceptClient(int);
+		void	addClient(int, size_t, const struct sockaddr_in&);
+		int		acceptFd(int, struct sockaddr_in&);
+		void	cleanClientFd(int, const std::string);
+		void	checkTimeout(time_t);
+		bool	handleReceive(int);
+		bool	handleResponse(int);
+
+		void	cleanSocketServer();
+		void	cleanClientList();
+
+
+		/*
+		** Integração com CGI
+		*/
+		bool	syncClient(int fd);
+		void	updateCgiFds(int clientFd, int cgiIn, int cgiOut);
+		void	handleCgiEvent(int clientFd, const LoopingEvent::FdEvent& event);
 
 		Server();
 		Server(const Server&);
@@ -50,36 +71,7 @@ class Server
 
 		Server(const std::vector<ServerConfig>&);
 		
-		/*
-		** Ciclo de Vida do Server
-		*/
-		void	init();
-		void	initListener();
 		void	run();
-		void	coreLooping();
-		void	dispatchEvent(const LoopingEvent::FdEvent&);
-		void	stop();
-		
-		/*
-		** Interações Server <-> Client
-		*/
-		void	acceptClient(int);
-		void	addClient(int, size_t, const struct sockaddr_in&);
-		int		acceptFd(int, struct sockaddr_in&);
-		void	cleanClientFd(int, const std::string);
-		void	checkTimeout(time_t);
-		bool	handleReceive(int);
-		bool	handleResponse(int);
-
-		/*
-		** Anti-leaks
-		*/
-		void	cleanSocketServer();
-		void	cleanClientList();
-
-
-		void 	processRequest(int fd);
-		bool	wantsClose(const std::string &request);
 };
 
 #endif

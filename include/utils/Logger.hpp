@@ -17,23 +17,25 @@
 
 class Logger
 {
-	private:
-		Logger(const Logger&);
-		Logger& operator=(const Logger&);
-
 	public:
-		Logger();
-		~Logger();
-
 		enum LogLevel
 		{
+			DEBUG,
 			SERVER,
-			ERROR,
-			DEBUG
+			ERROR
 		};
 
-		static void		log(LogLevel level, const std::string&);
 		static std::string	getLevel(LogLevel level);
+		static void			setLevel(LogLevel level);
+		static void			log(LogLevel level, const std::string&);
+
+	private:
+		static LogLevel	_minLevel;
+
+		Logger();
+		Logger(const Logger&);
+		Logger& operator=(const Logger&);
+		~Logger();
 };
 
 #endif

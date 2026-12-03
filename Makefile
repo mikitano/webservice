@@ -6,12 +6,12 @@
 #    By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/11/14 10:57:02 by namatias          #+#    #+#              #
-#    Updated: 2026/12/02 17:39:00 by namatias         ###   ########.fr        #
+#    Updated: 2026/12/02 22:14:28 by namatias         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
 ################################################################################
-#                       FLAGS AND VARIABLES TO COMPILE                        #
+#                       FLAGS AND VARIABLES TO COMPILE                         #
 ################################################################################
 
 NAME = webserv
@@ -30,10 +30,7 @@ SRC_DIR = ./src
 ################################################################################
 
 # Busca todos os arquivos .cpp recursivamente
-# Apagar as linhas 35 e 36 quando o CGI estiver compilando
-SRCS := $(shell find $(SRC_DIR) -type f -name "*.cpp" \
-	! -path "$(SRC_DIR)/cgi/*" \
-	! -path "$(SRC_DIR)/http/*")
+SRCS := $(shell find $(SRC_DIR) -type f -name "*.cpp")
 
 # Mapeia os arquivos .cpp para seus respectivos .o
 OBJS := $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(SRCS))
@@ -94,7 +91,7 @@ val: $(NAME)
 	@$(VALGRIND) $(VALGRIND_FLAGS) ./$(NAME) $(CONFIG_FILE)
 
 ################################################################################
-#                              CLEAN AND REBUILD                              #
+#                              CLEAN AND REBUILD                               #
 ################################################################################
 
 clean:
@@ -108,7 +105,7 @@ fclean: clean
 re: fclean all
 
 ################################################################################
-#                              HEADER DEPENDENCIES                            #
+#                              HEADER DEPENDENCIES                             #
 ################################################################################
 
 # Load .d files so Make can detect header changes and recompile

@@ -6,7 +6,7 @@
 /*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/08 11:31:01 by namatias          #+#    #+#             */
-/*   Updated: 2026/12/02 12:59:45 by namatias         ###   ########.fr       */
+/*   Updated: 2026/12/02 21:10:02 by namatias         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -34,41 +34,21 @@ SocketServer::~SocketServer()
 	}
 }
 
-/*
-** _serverID identifica o ServerConfig de onde ele foi criado
-** é repassado para a criaçao o construtor do client no accept()
-** assim cada client sabe por qual servidor ele se conectou
-*/
 SocketServer::SocketServer(std::string host, int port, std::size_t serverID):
 	_fd(-1), _host(host.empty() ? "0.0.0.0" : host),
 	_port(port), _hostport(_host + ":" + Utils::itoa(_port)),
-	_serverID(serverID){}
+	_serverID(serverID) {}
 
-/*
-** Cria, faz bind e deixa no estado de listening
-** SE falhar lança exceção correspondente
-*/
 void	SocketServer::createSocket()
 {
-	/*
-	** impede overflow ou uso de portas aleatorias
-	** nas proximas etapas com o uso do htons
-	*/
 	if (this->_port < 1 || this->_port > 65535)
 		throw std::runtime_error("Socket: _port int is invalid");
 	if (this->_fd >= 0)
 		return;
-	try
-	{
-		init();
-		binding();
-		listening();
-	}
-	catch(...)
-	{
-		SocketServer::~SocketServer();
-		throw;
-	}
+
+	init();
+	binding();
+	listening();
 }
 
 void	SocketServer::init()
@@ -138,13 +118,10 @@ void	SocketServer::listening()
 	Logger::log(Logger::DEBUG, "listen() completed on " + this->_hostport);
 
 	std::string hosturl = this->_host == "0.0.0.0" ? "127.0.0.1" : this->_host;
-	Logger::log(Logger::SERVER, "Local test: http://" + hosturl 
+	Logger::log(Logger::SERVER, "Listening on: http://" + hosturl 
 		+ ":" + Utils::itoa(this->_port));
 }
 
-/*
-** Getters
-*/
 int	SocketServer::getFdSocket() const
 {
 	return (this->_fd);

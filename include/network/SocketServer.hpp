@@ -6,7 +6,7 @@
 /*   By: namatias <namatias@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/08 11:31:01 by namatias          #+#    #+#             */
-/*   Updated: 2026/12/02 12:58:33 by namatias         ###   ########.fr       */
+/*   Updated: 2026/12/02 21:09:55 by namatias         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -25,7 +25,7 @@ class SocketServer
 		int			_fd;
 		std::string	_host;
 		int			_port;
-		std::string _hostport;  //para facilitar msg de exception e log, deixa "host:port" pronto
+		std::string _hostport;
 		size_t		_serverID;
 
 		/*

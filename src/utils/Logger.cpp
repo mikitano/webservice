@@ -12,13 +12,22 @@
 
 #include "utils/Logger.hpp"
 
-Logger::Logger(){}
-
-Logger::~Logger(){}
+/*
+** Inicia com o valor padrao de nivel mais baixo 
+** caso ninguem mude o level na main mostra tds os logs
+*/
+Logger::LogLevel	Logger::_minLevel = Logger::DEBUG;
 
 void	Logger::log(LogLevel level, const std::string& msg)
 {
+	if (level < _minLevel)
+   		return;
 	std::cout << getLevel(level) << msg << std::endl;
+}
+
+void Logger::setLevel(LogLevel level)
+{
+    _minLevel = level;
 }
 
 std::string	Logger::getLevel(LogLevel level)
