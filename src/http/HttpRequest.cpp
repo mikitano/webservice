@@ -1,9 +1,20 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   HttpRequest.cpp                                    :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: brendos- <brendos-@student.42sp.org.br>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/04 11:59:04 by brendos-          #+#    #+#             */
+/*   Updated: 2026/12/04 11:59:05 by brendos-         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #include "http/HttpRequest.hpp"
 
 #include <algorithm>
 #include <vector>
 
-#include "config/model/Config.hpp"
 #include "config/model/LocationConfig.hpp"
 #include "config/model/ServerConfig.hpp"
 
@@ -16,14 +27,14 @@ static const size_t	MAX_TRAILER_LINES = 100;
 static const size_t	MAX_LEADING_EMPTY_LINES = 4;
 static const size_t	DEFAULT_MAX_BODY = 1048576;
 
-HttpRequest::HttpRequest(const Config* config, int port)
-	: _config(config), _port(port)
+HttpRequest::HttpRequest(const ServerConfig* listenServer)
+	: _listenServer(listenServer)
 {
 	reset();
 }
 
 HttpRequest::HttpRequest(const HttpRequest& other)
-	: _config(other._config), _port(other._port)
+	: _listenServer(other._listenServer)
 {
 	*this = other;
 }
@@ -32,8 +43,7 @@ HttpRequest&	HttpRequest::operator=(const HttpRequest& other)
 {
 	if (this != &other)
 	{
-		_config = other._config;
-		_port = other._port;
+		_listenServer = other._listenServer;
 		_state = other._state;
 		_errorStatus = other._errorStatus;
 		_buffer = other._buffer;
@@ -481,16 +491,41 @@ void	HttpRequest::finishHeaders()
 		_state = ST_DONE;
 }
 
-// Depende do B: Config::findServer(), ServerConfig::matchLocation() e
-// LocationConfig::getClientMaxBodySize() (PEDIDO_PARA_B.md)
+// Location com o maior prefixo que casa com o path ("/uploads" casa com
+// "/uploads" e "/uploads/a", mas nao com "/uploadsX"). Usa so getters do B.
+const LocationConfig*	HttpRequest::matchLocation(const ServerConfig& server,
+												const std::string& path)
+{
+	const std::vector<LocationConfig>&	locs = server.getLocations();
+	const LocationConfig*				best = NULL;
+	size_t								bestLen = 0;
+
+	for (size_t i = 0; i < locs.size(); i++)
+	{
+		const std::string&	prefix = locs[i].getPath();
+
+		if (prefix.empty() || path.compare(0, prefix.size(), prefix) != 0)
+			continue;
+		if (prefix[prefix.size() - 1] != '/' && path.size() > prefix.size()
+			&& path[prefix.size()] != '/')
+			continue;
+		if (best == NULL || prefix.size() > bestLen)
+		{
+			best = &locs[i];
+			bestLen = prefix.size();
+		}
+	}
+	return best;
+}
+
+// O parser do B nao aceita dois server no mesmo host:porta, entao o server
+// e sempre o do listener que aceitou o cliente (sem escolha pelo Host).
 void	HttpRequest::selectServerAndLocation()
 {
-	if (_config == NULL)
-		return;
-	_server = _config->findServer(_port, getHost());
+	_server = _listenServer;
 	if (_server == NULL)
 		return;
-	_location = _server->matchLocation(_path);
+	_location = matchLocation(*_server, _path);
 	size_t	limit = _server->getClientMaxBodySize();
 	if (_location != NULL && _location->getClientMaxBodySize() > 0)
 		limit = _location->getClientMaxBodySize();

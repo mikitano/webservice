@@ -1,3 +1,15 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   RequestHandler.cpp                                 :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: brendos- <brendos-@student.42sp.org.br>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/04 11:59:27 by brendos-          #+#    #+#             */
+/*   Updated: 2026/12/04 11:59:28 by brendos-         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #include "http/RequestHandler.hpp"
 
 #include <algorithm>
@@ -210,7 +222,7 @@ HttpResponse	RequestHandler::buildError(int status, const ServerConfig* server) 
 	if (server != NULL)
 	{
 		std::string				page = server->getErrorPage(status);
-		const LocationConfig*	pageLoc = page.empty() ? NULL : server->matchLocation(page);
+		const LocationConfig*	pageLoc = page.empty() ? NULL : HttpRequest::matchLocation(*server, page);
 
 		if (pageLoc != NULL && !pageLoc->getRoot().empty())
 		{

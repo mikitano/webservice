@@ -1,3 +1,15 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   HttpRequest.hpp                                    :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: brendos- <brendos-@student.42sp.org.br>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/04 15:35:41 by brendos-          #+#    #+#             */
+/*   Updated: 2026/12/04 15:35:41 by brendos-         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #ifndef HTTPREQUEST_HPP
 #define HTTPREQUEST_HPP
 
@@ -5,7 +17,6 @@
 #include <map>
 #include <string>
 
-class Config;
 class ServerConfig;
 class LocationConfig;
 
@@ -19,10 +30,13 @@ class HttpRequest
 			PARSE_ERROR
 		};
 
-		explicit HttpRequest(const Config* config = NULL, int port = 0);
+		explicit HttpRequest(const ServerConfig* listenServer = NULL);
 		HttpRequest(const HttpRequest& other);
 		HttpRequest& operator=(const HttpRequest& other);
 		~HttpRequest();
+
+		static const LocationConfig*	matchLocation(const ServerConfig& server,
+												const std::string& path);
 
 		ParseStatus		feed(const char* data, size_t len);
 		std::string		takeLeftover();
@@ -96,8 +110,7 @@ class HttpRequest
 		static std::string	trim(const std::string& s);
 		static std::string	toLower(const std::string& s);
 
-		const Config*		_config;
-		int					_port;
+		const ServerConfig*	_listenServer;
 
 		State				_state;
 		int					_errorStatus;

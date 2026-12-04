@@ -1,10 +1,22 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   HttpSession.hpp                                    :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: brendos- <brendos-@student.42sp.org.br>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/04 15:35:41 by brendos-          #+#    #+#             */
+/*   Updated: 2026/12/04 15:35:41 by brendos-         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #ifndef HTTPSESSION_HPP
 #define HTTPSESSION_HPP
 
 #include <cstddef>
 #include <string>
 
-#include "config/model/Config.hpp"
+#include "config/model/ServerConfig.hpp"
 #include "http/HttpRequest.hpp"
 #include "http/HttpResponse.hpp"
 #include "http/RequestHandler.hpp"
@@ -31,8 +43,8 @@ class CgiHandler;
 class HttpSession
 {
 	public:
-		HttpSession(const Config& config, int listenPort,
-					const ClientInfo& client, RequestHandler& handler);
+		HttpSession(const ServerConfig& server, const ClientInfo& client,
+					RequestHandler& handler);
 		~HttpSession();
 
 		void				onReceive(const char* data, size_t len);

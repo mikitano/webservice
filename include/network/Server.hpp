@@ -18,6 +18,7 @@
 #include "network/ClientInfo.hpp"
 #include "network/LoopingEvent.hpp"
 #include "network/SocketServer.hpp"
+#include "http/RequestHandler.hpp"
 
 #include <iostream>
 #include <map>
@@ -37,6 +38,7 @@ class Server
 		std::vector<ServerConfig>		_servers;
 		std::map<int, SocketServer*>	_socketServer;
 		std::map<int, Client*>			_clients;
+		RequestHandler					_handler;
 		std::map<int, int>				_cgiFds; // fd do pipe do CGI -> fd do cliente dono
 
 		void	init();

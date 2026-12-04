@@ -1,0 +1,9 @@
+# build
+obj/
+webserv
+
+# arquivos gerados pelos testes
+test.conf
+server.log
+www/uploads/*
+!www/uploads/.gitkeep

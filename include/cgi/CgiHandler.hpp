@@ -1,3 +1,15 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   CgiHandler.hpp                                     :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: brendos- <brendos-@student.42sp.org.br>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/04 15:35:41 by brendos-          #+#    #+#             */
+/*   Updated: 2026/12/04 15:35:41 by brendos-         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #ifndef CGIHANDLER_HPP
 #define CGIHANDLER_HPP
 
@@ -78,6 +90,7 @@ class CgiHandler
 		size_t			_written;
 		std::string		_output;
 		time_t			_startTime;
+		time_t			_lastIo;
 		time_t			_timeout;
 		int				_exitStatus;
 		bool			_reaped;

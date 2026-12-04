@@ -1,12 +1,24 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   HttpSession.cpp                                    :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: brendos- <brendos-@student.42sp.org.br>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/04 11:59:17 by brendos-          #+#    #+#             */
+/*   Updated: 2026/12/04 11:59:18 by brendos-         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #include "http/HttpSession.hpp"
 
 #include "cgi/CgiHandler.hpp"
 
 static const size_t	MAX_PENDING_OUTPUT = 1048576;
 
-HttpSession::HttpSession(const Config& config, int listenPort,
-						 const ClientInfo& client, RequestHandler& handler)
-	: _request(&config, listenPort), _client(client), _handler(handler),
+HttpSession::HttpSession(const ServerConfig& server, const ClientInfo& client,
+						 RequestHandler& handler)
+	: _request(&server), _client(client), _handler(handler),
 	  _output(), _closeAfterSend(false), _peerClosed(false), _cgi(NULL), _cgiServer(NULL),
 	  _cgiKeepAlive(false), _cgiHeadOnly(false)
 {

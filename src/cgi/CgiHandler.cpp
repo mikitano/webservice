@@ -1,3 +1,15 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   CgiHandler.cpp                                     :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: brendos- <brendos-@student.42sp.org.br>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/04 11:58:26 by brendos-          #+#    #+#             */
+/*   Updated: 2026/12/04 11:58:27 by brendos-         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #include "cgi/CgiHandler.hpp"
 
 #include <csignal>
@@ -10,10 +22,12 @@
 
 static const size_t	READ_CHUNK = 65536;
 static const size_t	MAX_OUTPUT = 256 * 1024 * 1024;
+// Teto do CGI inteiro, mesmo com o script lendo/escrevendo sem parar.
+static const time_t	MAX_TOTAL_TIME = 60;
 
 CgiHandler::CgiHandler(const CgiParams& params, time_t timeoutSec)
 	: _params(params), _state(IDLE), _pid(-1), _stdinFd(-1), _stdoutFd(-1),
-	  _written(0), _output(), _startTime(0), _timeout(timeoutSec),
+	  _written(0), _output(), _startTime(0), _lastIo(0), _timeout(timeoutSec),
 	  _exitStatus(0), _reaped(false)
 {
 }
@@ -127,6 +141,7 @@ bool	CgiHandler::start()
 	fcntl(_stdinFd, F_SETFL, O_NONBLOCK);
 	fcntl(_stdoutFd, F_SETFL, O_NONBLOCK);
 	_startTime = time(NULL);
+	_lastIo = _startTime;
 	_state = RUNNING;
 	if (_params.body.empty())
 		closeStdin();
@@ -143,12 +158,13 @@ void	CgiHandler::onWritable()
 	ssize_t	n = write(_stdinFd, _params.body.data() + _written,
 		_params.body.size() - _written);
 
-	if (n < 0)
+	if (n <= 0)
 	{
 		closeStdin();
 		return;
 	}
 	_written += static_cast<size_t>(n);
+	_lastIo = time(NULL);
 	if (_written >= _params.body.size())
 		closeStdin();
 }
@@ -162,6 +178,7 @@ void	CgiHandler::onReadable()
 
 	if (n > 0)
 	{
+		_lastIo = time(NULL);
 		_output.append(buf, static_cast<size_t>(n));
 		if (_output.size() > MAX_OUTPUT)
 			fail(FAILED);
@@ -211,11 +228,17 @@ void	CgiHandler::fail(State newState)
 	_state = newState;
 }
 
+// 504 se o script ficar _timeout segundos sem ler nem escrever nada
+// (ex.: loop infinito) ou passar de MAX_TOTAL_TIME no total. Medir so o
+// tempo total dava 504 em CGI que estava trabalhando: com 20 POST de 100 MB
+// ao mesmo tempo (tester da 42), cada um leva ~10 s dividindo o poll.
 bool	CgiHandler::checkTimeout()
 {
 	if (_state != RUNNING)
 		return false;
-	if (time(NULL) - _startTime > _timeout)
+	time_t	now = time(NULL);
+
+	if (now - _lastIo > _timeout || now - _startTime > MAX_TOTAL_TIME)
 	{
 		fail(TIMED_OUT);
 		return true;

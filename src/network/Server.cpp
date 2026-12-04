@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 #include "network/Server.hpp"
+#include "http/HttpSession.hpp"
 #include "network/Signal.hpp"
 #include "utils/Utils.hpp"
 #include "utils/Logger.hpp"
@@ -19,7 +20,7 @@
 #include <sys/socket.h>
 
 
-Server::Server(const std::vector<ServerConfig>& servers): _servers(servers)
+Server::Server(const std::vector<ServerConfig>& servers): _servers(servers), _handler(5)
 {
 	Logger::log(Logger::DEBUG, 
 		Utils::itoa(_servers.size()) + " server block(s) loaded");
@@ -166,7 +167,8 @@ void	Server::addClient(int fd, size_t serverID,
 	try
 	{
 		client = new Client(fd, serverID, addr);
-		// TODO(HttpSession): criar a sessao aqui
+		client->setSession(new HttpSession(_servers[serverID],
+			client->getInfo(), _handler));
 	}
 	catch (...)
 	{
@@ -204,12 +206,12 @@ bool	Server::handleReceive(int fd)
 	if (bytes == 0)
 	{
 		this->_loop.setPollIn(fd, false);
-		// TODO(HttpSession): session->onPeerClosed();
+		client->getSession()->onPeerClosed();
 	}
 	else
 	{
 		client->updateActivity();
-		// TODO(HttpSession): session->onReceive(buffer, bytes);
+		client->getSession()->onReceive(buffer, bytes);
 	}
 	return (syncClient(fd));
 }
@@ -224,9 +226,7 @@ bool	Server::handleResponse(int fd)
 {
 	Client	*client = this->_clients[fd];
 
-	// TODO(HttpSession): trocar o placeholder por
-	//   const std::string &out = session->getOutput();
-	const std::string	out;
+	const std::string	&out = client->getSession()->getOutput();
 
 	if (!out.empty())
 	{
@@ -238,7 +238,7 @@ bool	Server::handleResponse(int fd)
 			return (false);
 		}
 		client->updateActivity();
-		// TODO(HttpSession): session->onSent(bytes);
+		client->getSession()->onSent(bytes);
 	}
 	return (syncClient(fd));
 }
@@ -279,16 +279,14 @@ void	Server::updateCgiFds(int clientFd, int cgiIn, int cgiOut)
 */
 bool	Server::syncClient(int fd)
 {
-	// TODO(HttpSession): descomentar quando a sessao existir
-	// HttpSession *s = _clients[fd]->getSession();
-	// _loop.setPollOut(fd, s->hasOutput());
-	// updateCgiFds(fd, s->getCgiStdinFd(), s->getCgiStdoutFd());
-	// if (s->shouldClose())
-	// {
-	// 	cleanClientFd(fd, "session closed");
-	// 	return (false);
-	// }
-	(void)fd;
+	HttpSession *s = _clients[fd]->getSession();
+	_loop.setPollOut(fd, s->hasOutput());
+	updateCgiFds(fd, s->getCgiStdinFd(), s->getCgiStdoutFd());
+	if (s->shouldClose())
+	{
+		cleanClientFd(fd, "session closed");
+		return (false);
+	}
 	return (true);
 }
 
@@ -296,9 +294,8 @@ void	Server::handleCgiEvent(int clientFd, const LoopingEvent::FdEvent &event)
 {
 	if (!_clients.count(clientFd))
 		return ;
-	// TODO(HttpSession): session->onCgiEvent(event._fd, event._readable,
-	//                                        event._writable, event._error);
-	(void)event;
+	_clients[clientFd]->getSession()->onCgiEvent(event._fd, event._readable,
+		event._writable, event._error);
 	syncClient(clientFd);
 }
 
@@ -329,16 +326,18 @@ void	Server::checkTimeout(time_t now)
 		int		fd = cur->first;
 		Client	*client = cur->second;
 
-		// TODO(HttpSession): session->checkTimeout();  (504 do CGI)
+		HttpSession	*session = client->getSession();
+
+		session->checkTimeout();
 		if (!syncClient(fd))
 			continue ;
-		// TODO(HttpSession): if (session->isWaitingCgi()) continue ;
+		if (session->isWaitingCgi())
+			continue ;
 		if (client->isTimedOut(now, CLIENT_TIMEOUT))
 		{
-			// TODO(HttpSession): trocar a linha abaixo por
-			//   session->onClientTimeout(); client->updateActivity();
-			//   syncClient(fd);
-			cleanClientFd(fd, "timeout");
+			session->onClientTimeout();
+			client->updateActivity();
+			syncClient(fd);
 		}
 	}
 }

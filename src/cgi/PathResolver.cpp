@@ -1,3 +1,15 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   PathResolver.cpp                                   :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: brendos- <brendos-@student.42sp.org.br>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/04 11:58:49 by brendos-          #+#    #+#             */
+/*   Updated: 2026/12/04 11:58:50 by brendos-         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #include "cgi/PathResolver.hpp"
 
 #include <sys/stat.h>
@@ -83,22 +95,36 @@ PathResolution	PathResolver::resolve(const std::string& urlPath,
 		base.erase(base.size() - 1);
 	std::string	scriptPath = (base == "/") ? scriptName : base + scriptName;
 
-	if (stat(scriptPath.c_str(), &st) != 0 || !S_ISREG(st.st_mode))
+	size_t		lastSlash = scriptPath.rfind('/');
+	std::string	scriptDir = (lastSlash == 0) ? "/" : scriptPath.substr(0, lastSlash);
+
+	// Script que nao existe: se a pasta dele existe, o interpretador decide.
+	// O tester da 42 pede que "qualquer arquivo .bla" va para o cgi_tester
+	// (POST /directory/youpla.bla, que nao existe, tem que dar 200). Com um
+	// interpretador de verdade (python), o script ausente vira erro do CGI (502).
+	if (stat(scriptPath.c_str(), &st) != 0)
+	{
+		if (stat(scriptDir.c_str(), &st) != 0 || !S_ISDIR(st.st_mode))
+		{
+			r.statusCode = 404;
+			return r;
+		}
+	}
+	else if (!S_ISREG(st.st_mode))
 	{
 		r.statusCode = 404;
 		return r;
 	}
-	if (access(scriptPath.c_str(), R_OK) != 0)
+	else if (access(scriptPath.c_str(), R_OK) != 0)
 	{
 		r.statusCode = 403;
 		return r;
 	}
 
-	size_t	lastSlash = scriptPath.rfind('/');
 	r.scriptPath = scriptPath;
 	r.scriptName = scriptName;
 	r.pathInfo = pathInfo;
-	r.scriptDir = (lastSlash == 0) ? "/" : scriptPath.substr(0, lastSlash);
+	r.scriptDir = scriptDir;
 	r.scriptFile = scriptPath.substr(lastSlash + 1);
 	r.statusCode = 200;
 	return r;
