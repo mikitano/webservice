@@ -22,7 +22,6 @@
 
 static const size_t	READ_CHUNK = 65536;
 static const size_t	MAX_OUTPUT = 256 * 1024 * 1024;
-// Teto do CGI inteiro, mesmo com o script lendo/escrevendo sem parar.
 static const time_t	MAX_TOTAL_TIME = 60;
 
 CgiHandler::CgiHandler(const CgiParams& params, time_t timeoutSec)
@@ -56,11 +55,6 @@ static std::string	numToString(size_t n)
 	return oss.str();
 }
 
-// O filho faz chdir(pasta do script) antes do execve, entao um interpretador
-// relativo do .conf (ex.: "./cgi_tester", relativo a pasta onde o webserv
-// roda) seria procurado dentro da pasta do script. Aqui ele e reescrito como
-// visto de dentro dela: dir "./tester-42/www/directory" -> "../../../" + path.
-// Caminho absoluto, dir absoluto ou dir com ".." ficam como estao.
 static std::string	fromScriptDir(const std::string& dir, const std::string& path)
 {
 	if (path.empty() || path[0] == '/' || dir.empty() || dir[0] == '/')
@@ -258,12 +252,6 @@ void	CgiHandler::fail(State newState)
 	_state = newState;
 }
 
-// 504 se o script ficar _timeout segundos sem ler nem escrever nada
-// (ex.: loop infinito) ou passar de MAX_TOTAL_TIME no total. Medir so o
-// tempo total dava 504 em CGI que estava trabalhando: com 20 POST de 100 MB
-// ao mesmo tempo (tester da 42), cada um leva ~10 s dividindo o poll.
-// ">=" e nao ">": o time() conta em segundos inteiros e a conferencia e a
-// cada volta do poll (ate 1 s); com ">" o 504 saia entre ~6 e ~8 s.
 bool	CgiHandler::checkTimeout()
 {
 	if (_state != RUNNING)
@@ -291,10 +279,9 @@ void	CgiHandler::closeStdin()
 		close(_stdinFd);
 		_stdinFd = -1;
 	}
-	std::string().swap(_params.body);	// o script ja recebeu tudo: devolve a memoria
+	std::string().swap(_params.body);
 }
 
-// Recebe o corpo por swap (sem copiar). Tem que vir antes do start().
 void	CgiHandler::takeBody(std::string& body)
 {
 	if (_state == IDLE)

@@ -29,7 +29,7 @@ HttpSession::HttpSession(const ServerConfig& server, const ClientInfo& client,
 HttpSession::~HttpSession()
 {
 	delete _cgi;
-	delete _job;	// fecha o arquivo; upload pela metade e apagado
+	delete _job;
 }
 
 void	HttpSession::onReceive(const char* data, size_t len)
@@ -145,8 +145,6 @@ void	HttpSession::queue(HttpResponse& response, bool closeAfter)
 		response.setHeader("Connection", "keep-alive");
 	if (response.hasBodyFile())
 	{
-		// O corpo vem de um arquivo: comeca a leitura PELO poll; a resposta so
-		// vai para a fila quando o FileJob terminar (finishJob).
 		FileJob*	reader = new FileJob();
 
 		if (reader->startRead(response.getBodyFile()))
@@ -168,13 +166,11 @@ void	HttpSession::appendOutput(HttpResponse& response)
 	std::string	text = response.toString();
 
 	if (_output.empty())
-		_output.swap(text);		// fila vazia: sem copiar a resposta de novo
+		_output.swap(text);
 	else
 		_output += text;
 }
 
-// Nao deu para ler o arquivo do corpo: pagina de erro fica com a padrao
-// (que ja esta no corpo); um arquivo normal vira 500.
 void	HttpSession::bodyFileFailed(HttpResponse& response)
 {
 	if (response.keepsBodyOnError())
@@ -212,7 +208,6 @@ void	HttpSession::onCgiEvent(int fd, bool readable, bool writable, bool error)
 		return;
 	if (_cgi == NULL)
 	{
-		// UM read ou UM write no arquivo, porque o poll avisou este fd.
 		if (_job != NULL)
 		{
 			_job->onEvent(fd);
@@ -248,8 +243,6 @@ void	HttpSession::finishCgi()
 	HttpResponse	response;
 
 	{
-		// Apaga o CGI (e a saida bruta dele) ANTES de montar a resposta: com
-		// 100 MB de saida, segurar tudo junto multiplica a memoria.
 		CgiResult	result = _cgi->getResult();
 
 		delete _cgi;
@@ -262,8 +255,6 @@ void	HttpSession::finishCgi()
 	processInput();
 }
 
-// Leitura terminou: o conteudo vira o corpo (swap, sem copiar).
-// Gravacao terminou: sai a resposta preparada (201) ou um 500 se falhou.
 void	HttpSession::finishJob()
 {
 	FileJob*		job = _job;
@@ -281,7 +272,7 @@ void	HttpSession::finishJob()
 			response.clearBodyFile();
 		}
 		delete job;
-		appendOutput(response);		// o Connection ja foi posto no queue()
+		appendOutput(response);
 	}
 	else
 	{

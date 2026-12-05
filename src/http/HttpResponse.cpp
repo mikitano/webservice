@@ -116,7 +116,7 @@ std::string	HttpResponse::toString() const
 {
 	std::string	out;
 
-	out.reserve(512 + _body.size());	// evita crescer dobrando com corpo grande
+	out.reserve(512 + _body.size());
 	out = "HTTP/1.1 " + numToString(static_cast<size_t>(_status))
 		+ " " + _statusText + "\r\n";
 
@@ -236,9 +236,6 @@ static const char*	g_days[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
 static const char*	g_months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
 								  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 
-// time_t (segundos desde 01/01/1970 UTC) -> ano, mes(1-12), dia, hora, min,
-// seg, dia da semana(0=domingo). Conversao "dias -> data civil" de Howard
-// Hinnant: so contas inteiras, nenhuma funcao de biblioteca.
 void	HttpResponse::splitTime(time_t t, int fields[7])
 {
 	long	secs = static_cast<long>(t);
@@ -253,7 +250,7 @@ void	HttpResponse::splitTime(time_t t, int fields[7])
 	fields[3] = static_cast<int>(rest / 3600);
 	fields[4] = static_cast<int>((rest % 3600) / 60);
 	fields[5] = static_cast<int>(rest % 60);
-	fields[6] = static_cast<int>(((days % 7) + 11) % 7);	// 01/01/1970 foi quinta
+	fields[6] = static_cast<int>(((days % 7) + 11) % 7);
 
 	long	z = days + 719468;
 	long	era = (z >= 0 ? z : z - 146096) / 146097;

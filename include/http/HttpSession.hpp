@@ -25,26 +25,6 @@
 class CgiHandler;
 class FileJob;
 
-/*
-** Uma HttpSession por cliente. Não faz recv/send e não mexe no poll.
-**
-**   recv() > 0                -> onReceive(buf, n)
-**   recv() == 0               -> onPeerClosed() (ainda pode haver resposta para enviar)
-**   hasOutput()               -> POLLOUT; send(getOutput()) -> onSent(bytes enviados)
-**   shouldClose()             -> fechar o cliente
-**   getCgiStdinFd()  >= 0     -> vigiar com POLLOUT
-**   getCgiStdoutFd() >= 0     -> vigiar com POLLIN
-**   evento num desses fds     -> onCgiEvent(fd, POLLIN, POLLOUT, POLLERR|POLLHUP)
-**
-** Esses dois fds sao os pipes do CGI OU, quando nao tem CGI, o arquivo comum
-** que esta sendo lido (pagina, pagina de erro: POLLIN) ou gravado (upload:
-** POLLOUT) pelo FileJob. Assim TODO read/write de arquivo tambem passa pelo poll.
-**   a cada volta do loop      -> checkTimeout()
-**   cliente parado            -> onClientTimeout()
-**
-** Depois de qualquer chamada, os fds do CGI podem ter mudado (-1 = fechado).
-** delete da sessão mata o CGI em andamento e fecha os pipes.
-*/
 class HttpSession
 {
 	public:
@@ -94,9 +74,9 @@ class HttpSession
 		bool				_cgiKeepAlive;
 		bool				_cgiHeadOnly;
 
-		FileJob*			_job;			// arquivo sendo lido/gravado pelo poll
-		HttpResponse		_jobResponse;	// a resposta que sai quando ele terminar
-		const ServerConfig*	_jobServer;		// para o 500 se a gravacao falhar
+		FileJob*			_job;
+		HttpResponse		_jobResponse;
+		const ServerConfig*	_jobServer;
 		bool				_jobClose;
 };
 

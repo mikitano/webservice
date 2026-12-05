@@ -79,7 +79,7 @@ void	HttpRequest::reset()
 {
 	_state = ST_REQUEST_LINE;
 	_errorStatus = 0;
-	std::string().swap(_buffer);	// swap devolve a memoria; clear() so zera o tamanho
+	std::string().swap(_buffer);
 	_bufPos = 0;
 	_method.clear();
 	_version.clear();
@@ -87,7 +87,7 @@ void	HttpRequest::reset()
 	_path.clear();
 	_query.clear();
 	_headers.clear();
-	std::string().swap(_body);	// o corpo pode ter 100 MB: nao segurar entre pedidos
+	std::string().swap(_body);
 	_contentLength = 0;
 	_chunked = false;
 	_chunkRemaining = 0;
@@ -487,8 +487,6 @@ void	HttpRequest::finishHeaders()
 		_state = ST_CHUNK_SIZE;
 	else if (_contentLength > 0)
 	{
-		// Tamanho ja conferido com o limite do .conf: reserva de uma vez para o
-		// corpo nao crescer dobrando (que chega a 2x o tamanho durante a copia).
 		_body.reserve(_contentLength);
 		_state = ST_BODY_LENGTH;
 	}
@@ -496,8 +494,6 @@ void	HttpRequest::finishHeaders()
 		_state = ST_DONE;
 }
 
-// Location com o maior prefixo que casa com o path ("/uploads" casa com
-// "/uploads" e "/uploads/a", mas nao com "/uploadsX"). Usa so getters do B.
 const LocationConfig*	HttpRequest::matchLocation(const ServerConfig& server,
 												const std::string& path)
 {
@@ -523,8 +519,6 @@ const LocationConfig*	HttpRequest::matchLocation(const ServerConfig& server,
 	return best;
 }
 
-// O parser do B nao aceita dois server no mesmo host:porta, entao o server
-// e sempre o do listener que aceitou o cliente (sem escolha pelo Host).
 void	HttpRequest::selectServerAndLocation()
 {
 	_server = _listenServer;

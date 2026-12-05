@@ -34,9 +34,6 @@ class RequestHandler
 		RequestHandler& operator=(const RequestHandler& other);
 		~RequestHandler();
 
-		// true: resposta pronta (o corpo pode vir de um arquivo: hasBodyFile()).
-		// false + cgi: CGI rodando. false + job: upload sendo gravado; quando o
-		// job terminar, a resposta e `response` (ou 500 se ele falhar).
 		bool			handle(const HttpRequest& request, const ClientInfo& client,
 							   HttpResponse& response, CgiHandler*& cgi, FileJob*& job);
 

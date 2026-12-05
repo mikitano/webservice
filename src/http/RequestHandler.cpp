@@ -215,8 +215,6 @@ HttpResponse	RequestHandler::buildError(int status, const ServerConfig* server) 
 
 			if (isRegularFile(fsPath) && access(fsPath.c_str(), R_OK) == 0)
 			{
-				// A pagina do .conf e lida pela sessao PELO poll; a padrao fica
-				// como reserva se a leitura falhar.
 				HttpResponse	res = HttpResponse::makeError(status);
 
 				res.setHeader("Content-Type", MimeTypes::fromPath(fsPath));
@@ -285,7 +283,7 @@ HttpResponse	RequestHandler::serveFile(const std::string& fsPath, size_t size, t
 		res.setHeader("Content-Length", numToString(size));
 		return res;
 	}
-	res.setBodyFile(fsPath, false);	// lido pela sessao PELO poll (FileJob)
+	res.setBodyFile(fsPath, false);
 	return res;
 }
 
@@ -407,9 +405,6 @@ std::string	RequestHandler::generatedName()
 	return "upload_" + numToString(static_cast<size_t>(time(NULL))) + "_" + numToString(++counter);
 }
 
-// Escolhe o nome final sem sobrescrever: nem arquivo que ja existe na pasta,
-// nem nome ja escolhido para outra parte deste mesmo pedido (foto.png,
-// foto_1.png, foto_2.png...).
 std::string	RequestHandler::pickName(const std::string& uploadDir, const std::string& name,
 									 const std::vector<std::string>& taken)
 {
@@ -436,8 +431,6 @@ std::string	RequestHandler::pickName(const std::string& uploadDir, const std::st
 	return "";
 }
 
-// Decide o que salvar e devolve um FileJob de escrita: os arquivos sao
-// gravados pela sessao PELO poll, e so depois sai o 201 montado aqui.
 HttpResponse	RequestHandler::handlePost(const HttpRequest& req, const LocationConfig& loc,
 										   FileJob*& job)
 {
@@ -562,7 +555,7 @@ bool	RequestHandler::handleCgi(const HttpRequest& req, const ClientInfo& client,
 	}
 	std::string	body;
 
-	body.swap(params.body);	// o corpo vai para o CGI sem mais uma copia
+	body.swap(params.body);
 	CgiHandler*	handler = new CgiHandler(params, _cgiTimeout);
 
 	handler->takeBody(body);

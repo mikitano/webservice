@@ -17,18 +17,6 @@
 #include <string>
 #include <vector>
 
-/*
-** Leitura ou escrita de arquivo comum PASSANDO PELO poll (a regua proibe ler
-** ou escrever qualquer fd sem o poll ter avisado antes).
-**
-**   leitura (pagina, pagina de erro):  startRead(path)  -> getReadFd()  POLLIN
-**   escrita (upload):  addWrite(path, dados)... startWrite() -> getWriteFd() POLLOUT
-**   a cada aviso do poll: onEvent(fd)  -> UM read ou UM write
-**   isFinished() / failed() / data()
-**
-** A HttpSession entrega esses fds ao Server pelo mesmo caminho dos pipes do CGI.
-** delete no meio de uma escrita apaga o arquivo que ficou pela metade.
-*/
 class FileJob
 {
 	public:

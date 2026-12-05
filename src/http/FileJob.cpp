@@ -17,7 +17,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-// Um read ou um write por aviso do poll, de ate 1 MB.
 static const size_t	FILE_CHUNK = 1048576;
 
 FileJob::FileJob()
@@ -26,7 +25,6 @@ FileJob::FileJob()
 {
 }
 
-// Saiu no meio de uma escrita (cliente caiu): apaga o arquivo pela metade.
 FileJob::~FileJob()
 {
 	bool	partial = (_mode == WRITE && !_finished && _fd >= 0);
@@ -50,7 +48,6 @@ bool	FileJob::startRead(const std::string& path)
 	return true;
 }
 
-// Os dados vao por swap (sem copiar o upload de novo).
 void	FileJob::addWrite(const std::string& path, std::string& data)
 {
 	_paths.push_back(path);
@@ -70,7 +67,6 @@ bool	FileJob::startWrite()
 	return openNextWrite();
 }
 
-// O_EXCL: nunca sobrescreve um arquivo que ja existe.
 bool	FileJob::openNextWrite()
 {
 	_written = 0;
@@ -88,8 +84,6 @@ bool	FileJob::openNextWrite()
 int	FileJob::getReadFd() const { return (_mode == READ) ? _fd : -1; }
 int	FileJob::getWriteFd() const { return (_mode == WRITE) ? _fd : -1; }
 
-// Arquivo comum esta sempre pronto para o poll; qualquer aviso nesse fd
-// (POLLIN, POLLOUT ou erro) vale como "pode fazer a proxima operacao".
 void	FileJob::onEvent(int fd)
 {
 	if (_finished || _fd < 0 || fd != _fd)
@@ -150,7 +144,6 @@ void	FileJob::writeChunk()
 		openNextWrite();
 }
 
-// Erro de read/write: fecha e, se era escrita, apaga o arquivo pela metade.
 void	FileJob::fail()
 {
 	bool	partial = (_mode == WRITE && _fd >= 0);

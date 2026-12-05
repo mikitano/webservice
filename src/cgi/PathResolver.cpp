@@ -98,10 +98,6 @@ PathResolution	PathResolver::resolve(const std::string& urlPath,
 	size_t		lastSlash = scriptPath.rfind('/');
 	std::string	scriptDir = (lastSlash == 0) ? "/" : scriptPath.substr(0, lastSlash);
 
-	// Script que nao existe: se a pasta dele existe, o interpretador decide.
-	// O tester da 42 pede que "qualquer arquivo .bla" va para o cgi_tester
-	// (POST /directory/youpla.bla, que nao existe, tem que dar 200). Com um
-	// interpretador de verdade (python), o script ausente vira erro do CGI (502).
 	if (stat(scriptPath.c_str(), &st) != 0)
 	{
 		if (stat(scriptDir.c_str(), &st) != 0 || !S_ISDIR(st.st_mode))

@@ -33,9 +33,6 @@ class HttpResponse
 		void	setHeadOnly(bool headOnly);
 		void	swapBody(std::string& body);
 
-		// O corpo vem de um arquivo, lido pela HttpSession PELO poll (FileJob).
-		// keepBodyOnError: se a leitura falhar, fica o corpo atual (pagina de
-		// erro padrao); senao a resposta vira um 500.
 		void				setBodyFile(const std::string& path, bool keepBodyOnError);
 		void				clearBodyFile();
 		bool				hasBodyFile() const;
@@ -55,10 +52,8 @@ class HttpResponse
 		static HttpResponse		makeError(int code);
 		static HttpResponse		makeRedirect(int code, const std::string& location);
 
-		// Datas sem gmtime/localtime/strftime (fora da lista do subject, e que
-		// leem /etc/localtime por dentro): so aritmetica a partir do time_t (UTC).
-		static std::string		httpDate(time_t t);		// Fri, 04 Dec 2026 18:30:00 GMT
-		static std::string		listingDate(time_t t);	// 04-Dec-2026 18:30 (autoindex)
+		static std::string		httpDate(time_t t);
+		static std::string		listingDate(time_t t);
 
 	private:
 		static std::string	toLower(const std::string& s);
