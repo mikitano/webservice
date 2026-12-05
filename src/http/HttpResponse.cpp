@@ -13,16 +13,19 @@
 #include "http/HttpResponse.hpp"
 
 #include <ctime>
+#include <iomanip>
 #include <sstream>
 
 HttpResponse::HttpResponse()
-	: _status(200), _statusText("OK"), _headers(), _body(), _headOnly(false)
+	: _status(200), _statusText("OK"), _headers(), _body(), _headOnly(false),
+	  _bodyFile(), _keepBodyOnError(false)
 {
 }
 
 HttpResponse::HttpResponse(const HttpResponse& other)
 	: _status(other._status), _statusText(other._statusText),
-	  _headers(other._headers), _body(other._body), _headOnly(other._headOnly)
+	  _headers(other._headers), _body(other._body), _headOnly(other._headOnly),
+	  _bodyFile(other._bodyFile), _keepBodyOnError(other._keepBodyOnError)
 {
 }
 
@@ -35,6 +38,8 @@ HttpResponse&	HttpResponse::operator=(const HttpResponse& other)
 		_headers = other._headers;
 		_body = other._body;
 		_headOnly = other._headOnly;
+		_bodyFile = other._bodyFile;
+		_keepBodyOnError = other._keepBodyOnError;
 	}
 	return *this;
 }
@@ -69,6 +74,18 @@ void	HttpResponse::setHeader(const std::string& name, const std::string& value)
 
 void	HttpResponse::setBody(const std::string& body) { _body = body; }
 void	HttpResponse::setHeadOnly(bool headOnly) { _headOnly = headOnly; }
+void	HttpResponse::swapBody(std::string& body) { _body.swap(body); }
+
+void	HttpResponse::setBodyFile(const std::string& path, bool keepBodyOnError)
+{
+	_bodyFile = path;
+	_keepBodyOnError = keepBodyOnError;
+}
+
+void				HttpResponse::clearBodyFile() { _bodyFile.clear(); }
+bool				HttpResponse::hasBodyFile() const { return !_bodyFile.empty(); }
+const std::string&	HttpResponse::getBodyFile() const { return _bodyFile; }
+bool				HttpResponse::keepsBodyOnError() const { return _keepBodyOnError; }
 
 int					HttpResponse::getStatus() const { return _status; }
 const std::string&	HttpResponse::getStatusText() const { return _statusText; }
@@ -114,7 +131,7 @@ std::string	HttpResponse::toString() const
 	if (!hasHeader("Server"))
 		out += "Server: webserv/1.0\r\n";
 	if (!hasHeader("Date"))
-		out += "Date: " + httpDate() + "\r\n";
+		out += "Date: " + httpDate(time(NULL)) + "\r\n";
 	if (!noBody)
 	{
 		std::string	length = (_headOnly && hasHeader("Content-Length"))
@@ -215,13 +232,61 @@ std::string	HttpResponse::numToString(size_t n)
 	return oss.str();
 }
 
-std::string	HttpResponse::httpDate()
-{
-	char		buf[64];
-	time_t		now = time(NULL);
-	struct tm*	gmt = gmtime(&now);
+static const char*	g_days[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+static const char*	g_months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+								  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 
-	if (gmt == NULL || strftime(buf, sizeof(buf), "%a, %d %b %Y %H:%M:%S GMT", gmt) == 0)
-		return "Thu, 01 Jan 1970 00:00:00 GMT";
-	return buf;
+// time_t (segundos desde 01/01/1970 UTC) -> ano, mes(1-12), dia, hora, min,
+// seg, dia da semana(0=domingo). Conversao "dias -> data civil" de Howard
+// Hinnant: so contas inteiras, nenhuma funcao de biblioteca.
+void	HttpResponse::splitTime(time_t t, int fields[7])
+{
+	long	secs = static_cast<long>(t);
+	long	days = secs / 86400;
+	long	rest = secs % 86400;
+
+	if (rest < 0)
+	{
+		rest += 86400;
+		--days;
+	}
+	fields[3] = static_cast<int>(rest / 3600);
+	fields[4] = static_cast<int>((rest % 3600) / 60);
+	fields[5] = static_cast<int>(rest % 60);
+	fields[6] = static_cast<int>(((days % 7) + 11) % 7);	// 01/01/1970 foi quinta
+
+	long	z = days + 719468;
+	long	era = (z >= 0 ? z : z - 146096) / 146097;
+	long	doe = z - era * 146097;
+	long	yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+	long	doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+	long	mp = (5 * doy + 2) / 153;
+	long	month = (mp < 10) ? mp + 3 : mp - 9;
+
+	fields[0] = static_cast<int>(yoe + era * 400 + (month <= 2 ? 1 : 0));
+	fields[1] = static_cast<int>(month);
+	fields[2] = static_cast<int>(doy - (153 * mp + 2) / 5 + 1);
+}
+
+std::string	HttpResponse::httpDate(time_t t)
+{
+	int					f[7];
+	std::ostringstream	oss;
+
+	splitTime(t, f);
+	oss << g_days[f[6]] << ", " << std::setfill('0') << std::setw(2) << f[2] << " "
+		<< g_months[f[1] - 1] << " " << f[0] << " " << std::setw(2) << f[3] << ":"
+		<< std::setw(2) << f[4] << ":" << std::setw(2) << f[5] << " GMT";
+	return oss.str();
+}
+
+std::string	HttpResponse::listingDate(time_t t)
+{
+	int					f[7];
+	std::ostringstream	oss;
+
+	splitTime(t, f);
+	oss << std::setfill('0') << std::setw(2) << f[2] << "-" << g_months[f[1] - 1]
+		<< "-" << f[0] << " " << std::setw(2) << f[3] << ":" << std::setw(2) << f[4];
+	return oss.str();
 }

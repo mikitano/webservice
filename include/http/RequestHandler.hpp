@@ -24,6 +24,7 @@
 #include "network/ClientInfo.hpp"
 
 class CgiHandler;
+class FileJob;
 
 class RequestHandler
 {
@@ -33,15 +34,19 @@ class RequestHandler
 		RequestHandler& operator=(const RequestHandler& other);
 		~RequestHandler();
 
+		// true: resposta pronta (o corpo pode vir de um arquivo: hasBodyFile()).
+		// false + cgi: CGI rodando. false + job: upload sendo gravado; quando o
+		// job terminar, a resposta e `response` (ou 500 se ele falhar).
 		bool			handle(const HttpRequest& request, const ClientInfo& client,
-							   HttpResponse& response, CgiHandler*& cgi);
+							   HttpResponse& response, CgiHandler*& cgi, FileJob*& job);
 
 		HttpResponse	errorResponse(int status, const ServerConfig* server) const;
 		HttpResponse	cgiResponse(const CgiResult& result, const ServerConfig* server) const;
 
 	private:
 		HttpResponse	handleGet(const HttpRequest& req, const LocationConfig& loc);
-		HttpResponse	handlePost(const HttpRequest& req, const LocationConfig& loc);
+		HttpResponse	handlePost(const HttpRequest& req, const LocationConfig& loc,
+								   FileJob*& job);
 		HttpResponse	handleDelete(const HttpRequest& req, const LocationConfig& loc);
 		bool			handleCgi(const HttpRequest& req, const ClientInfo& client,
 								  const LocationConfig& loc, HttpResponse& response,
@@ -54,8 +59,8 @@ class RequestHandler
 		HttpResponse	autoIndex(const std::string& dirPath, const std::string& urlPath,
 								  const ServerConfig* server) const;
 
-		std::string		saveFile(const std::string& uploadDir, const std::string& name,
-								 const std::string& data);
+		static std::string	pickName(const std::string& uploadDir, const std::string& name,
+									 const std::vector<std::string>& taken);
 
 		HttpResponse	buildError(int status, const ServerConfig* server) const;
 		HttpResponse	buildRedirect(const LocationConfig& loc, const ServerConfig* server) const;
@@ -68,7 +73,6 @@ class RequestHandler
 		static std::string	urlEncode(const std::string& s);
 		static std::string	htmlEscape(const std::string& s);
 		static std::string	httpDate(time_t t);
-		static bool			readFile(const std::string& path, std::string& out);
 		static std::string	lastSegment(const std::string& path);
 
 		time_t	_cgiTimeout;

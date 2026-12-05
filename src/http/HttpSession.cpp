@@ -13,6 +13,7 @@
 #include "http/HttpSession.hpp"
 
 #include "cgi/CgiHandler.hpp"
+#include "http/FileJob.hpp"
 
 static const size_t	MAX_PENDING_OUTPUT = 1048576;
 
@@ -20,13 +21,15 @@ HttpSession::HttpSession(const ServerConfig& server, const ClientInfo& client,
 						 RequestHandler& handler)
 	: _request(&server), _client(client), _handler(handler),
 	  _output(), _closeAfterSend(false), _peerClosed(false), _cgi(NULL), _cgiServer(NULL),
-	  _cgiKeepAlive(false), _cgiHeadOnly(false)
+	  _cgiKeepAlive(false), _cgiHeadOnly(false),
+	  _job(NULL), _jobResponse(), _jobServer(NULL), _jobClose(false)
 {
 }
 
 HttpSession::~HttpSession()
 {
 	delete _cgi;
+	delete _job;	// fecha o arquivo; upload pela metade e apagado
 }
 
 void	HttpSession::onReceive(const char* data, size_t len)
@@ -41,7 +44,7 @@ void	HttpSession::onPeerClosed()
 {
 	_peerClosed = true;
 	processInput();
-	if (_cgi == NULL)
+	if (_cgi == NULL && _job == NULL)
 		_closeAfterSend = true;
 }
 
@@ -58,12 +61,13 @@ const std::string&	HttpSession::getOutput() const { return _output; }
 
 bool	HttpSession::shouldClose() const
 {
-	return _closeAfterSend && _output.empty() && _cgi == NULL;
+	return _closeAfterSend && _output.empty() && _cgi == NULL && _job == NULL;
 }
 
 void	HttpSession::processInput()
 {
-	while (_cgi == NULL && !_closeAfterSend && _output.size() <= MAX_PENDING_OUTPUT)
+	while (_cgi == NULL && _job == NULL && !_closeAfterSend
+		&& _output.size() <= MAX_PENDING_OUTPUT)
 	{
 		HttpRequest::ParseStatus	status = _request.feed(NULL, 0);
 
@@ -91,8 +95,9 @@ void	HttpSession::processInput()
 		bool			keepAlive = _request.isKeepAlive();
 		HttpResponse	response;
 		CgiHandler*		cgi = NULL;
+		FileJob*		job = NULL;
 
-		if (_handler.handle(_request, _client, response, cgi))
+		if (_handler.handle(_request, _client, response, cgi, job))
 		{
 			response.setHeadOnly(headOnly);
 			queue(response, !keepAlive);
@@ -103,6 +108,13 @@ void	HttpSession::processInput()
 			_cgiServer = _request.getServerConfig();
 			_cgiKeepAlive = keepAlive;
 			_cgiHeadOnly = headOnly;
+		}
+		else if (job != NULL)
+		{
+			_job = job;
+			_jobResponse = response;
+			_jobServer = _request.getServerConfig();
+			_jobClose = !keepAlive;
 		}
 		else
 		{
@@ -131,6 +143,28 @@ void	HttpSession::queue(HttpResponse& response, bool closeAfter)
 	}
 	else
 		response.setHeader("Connection", "keep-alive");
+	if (response.hasBodyFile())
+	{
+		// O corpo vem de um arquivo: comeca a leitura PELO poll; a resposta so
+		// vai para a fila quando o FileJob terminar (finishJob).
+		FileJob*	reader = new FileJob();
+
+		if (reader->startRead(response.getBodyFile()))
+		{
+			_job = reader;
+			_jobResponse = response;
+			_jobServer = NULL;
+			_jobClose = closeAfter;
+			return;
+		}
+		delete reader;
+		bodyFileFailed(response);
+	}
+	appendOutput(response);
+}
+
+void	HttpSession::appendOutput(HttpResponse& response)
+{
 	std::string	text = response.toString();
 
 	if (_output.empty())
@@ -139,22 +173,54 @@ void	HttpSession::queue(HttpResponse& response, bool closeAfter)
 		_output += text;
 }
 
+// Nao deu para ler o arquivo do corpo: pagina de erro fica com a padrao
+// (que ja esta no corpo); um arquivo normal vira 500.
+void	HttpSession::bodyFileFailed(HttpResponse& response)
+{
+	if (response.keepsBodyOnError())
+	{
+		response.clearBodyFile();
+		return;
+	}
+	std::string	connection = response.getHeader("Connection");
+	bool		headOnly = response.isHeadOnly();
+
+	response = HttpResponse::makeError(500);
+	response.setHeader("Connection", connection);
+	response.setHeadOnly(headOnly);
+}
+
 int	HttpSession::getCgiStdinFd() const
 {
-	return (_cgi == NULL) ? -1 : _cgi->getStdinFd();
+	if (_cgi != NULL)
+		return _cgi->getStdinFd();
+	return (_job == NULL) ? -1 : _job->getWriteFd();
 }
 
 int	HttpSession::getCgiStdoutFd() const
 {
-	return (_cgi == NULL) ? -1 : _cgi->getStdoutFd();
+	if (_cgi != NULL)
+		return _cgi->getStdoutFd();
+	return (_job == NULL) ? -1 : _job->getReadFd();
 }
 
-bool	HttpSession::isWaitingCgi() const { return _cgi != NULL; }
+bool	HttpSession::isWaitingCgi() const { return _cgi != NULL || _job != NULL; }
 
 void	HttpSession::onCgiEvent(int fd, bool readable, bool writable, bool error)
 {
-	if (_cgi == NULL || fd < 0)
+	if (fd < 0)
 		return;
+	if (_cgi == NULL)
+	{
+		// UM read ou UM write no arquivo, porque o poll avisou este fd.
+		if (_job != NULL)
+		{
+			_job->onEvent(fd);
+			if (_job->isFinished())
+				finishJob();
+		}
+		return;
+	}
 	if (fd == _cgi->getStdinFd())
 	{
 		if (writable || error)
@@ -196,14 +262,47 @@ void	HttpSession::finishCgi()
 	processInput();
 }
 
+// Leitura terminou: o conteudo vira o corpo (swap, sem copiar).
+// Gravacao terminou: sai a resposta preparada (201) ou um 500 se falhou.
+void	HttpSession::finishJob()
+{
+	FileJob*		job = _job;
+	HttpResponse	response = _jobResponse;
+
+	_job = NULL;
+	_jobResponse = HttpResponse();
+	if (job->getMode() == FileJob::READ)
+	{
+		if (job->failed())
+			bodyFileFailed(response);
+		else
+		{
+			response.swapBody(job->data());
+			response.clearBodyFile();
+		}
+		delete job;
+		appendOutput(response);		// o Connection ja foi posto no queue()
+	}
+	else
+	{
+		bool	failed = job->failed();
+
+		delete job;
+		if (failed)
+			response = _handler.errorResponse(500, _jobServer);
+		queue(response, _jobClose);
+	}
+	processInput();
+}
+
 bool	HttpSession::hasPartialRequest() const
 {
-	return _cgi == NULL && _request.hasPartialData();
+	return _cgi == NULL && _job == NULL && _request.hasPartialData();
 }
 
 void	HttpSession::onClientTimeout()
 {
-	if (_cgi != NULL || _closeAfterSend)
+	if (_cgi != NULL || _job != NULL || _closeAfterSend)
 		return;
 	if (hasPartialRequest())
 	{

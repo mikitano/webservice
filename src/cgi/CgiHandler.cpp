@@ -262,13 +262,15 @@ void	CgiHandler::fail(State newState)
 // (ex.: loop infinito) ou passar de MAX_TOTAL_TIME no total. Medir so o
 // tempo total dava 504 em CGI que estava trabalhando: com 20 POST de 100 MB
 // ao mesmo tempo (tester da 42), cada um leva ~10 s dividindo o poll.
+// ">=" e nao ">": o time() conta em segundos inteiros e a conferencia e a
+// cada volta do poll (ate 1 s); com ">" o 504 saia entre ~6 e ~8 s.
 bool	CgiHandler::checkTimeout()
 {
 	if (_state != RUNNING)
 		return false;
 	time_t	now = time(NULL);
 
-	if (now - _lastIo > _timeout || now - _startTime > MAX_TOTAL_TIME)
+	if (now - _lastIo >= _timeout || now - _startTime >= MAX_TOTAL_TIME)
 	{
 		fail(TIMED_OUT);
 		return true;

@@ -6,7 +6,7 @@
 /*   By: brendos- <brendos-@student.42sp.org.br>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/04 11:59:27 by brendos-          #+#    #+#             */
-/*   Updated: 2026/12/04 11:59:28 by brendos-         ###   ########.fr       */
+/*   Updated: 2026/12/05 18:07:35 by brendos-         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,13 +15,13 @@
 #include <algorithm>
 #include <cstdio>
 #include <dirent.h>
-#include <fstream>
 #include <sstream>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include "cgi/CgiAdapter.hpp"
 #include "cgi/CgiHandler.hpp"
+#include "http/FileJob.hpp"
 #include "http/MimeTypes.hpp"
 #include "http/MultipartParser.hpp"
 
@@ -60,8 +60,6 @@ static bool	isRegularFile(const std::string& path)
 	return stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
 }
 
-// REVISAR: std::remove não está na lista de funções do subject (unlink também não),
-// mas o DELETE é obrigatório. Todo apagar de arquivo passa por aqui.
 bool	RequestHandler::removeFile(const std::string& path)
 {
 	return std::remove(path.c_str()) == 0;
@@ -135,25 +133,7 @@ std::string	RequestHandler::htmlEscape(const std::string& s)
 
 std::string	RequestHandler::httpDate(time_t t)
 {
-	char		buf[64];
-	struct tm*	gmt = gmtime(&t);
-
-	if (gmt == NULL || strftime(buf, sizeof(buf), "%a, %d %b %Y %H:%M:%S GMT", gmt) == 0)
-		return "Thu, 01 Jan 1970 00:00:00 GMT";
-	return buf;
-}
-
-bool	RequestHandler::readFile(const std::string& path, std::string& out)
-{
-	std::ifstream	file(path.c_str(), std::ios::in | std::ios::binary);
-
-	if (!file.is_open())
-		return false;
-	std::ostringstream	buffer;
-
-	buffer << file.rdbuf();
-	out = buffer.str();
-	return true;
+	return HttpResponse::httpDate(t);
 }
 
 HttpResponse	RequestHandler::errorResponse(int status, const ServerConfig* server) const
@@ -169,13 +149,14 @@ HttpResponse	RequestHandler::cgiResponse(const CgiResult& result, const ServerCo
 }
 
 bool	RequestHandler::handle(const HttpRequest& req, const ClientInfo& client,
-							   HttpResponse& response, CgiHandler*& cgi)
+							   HttpResponse& response, CgiHandler*& cgi, FileJob*& job)
 {
 	const ServerConfig*		server = req.getServerConfig();
 	const LocationConfig*	loc = req.getLocation();
 	const std::string&		method = req.getMethod();
 
 	cgi = NULL;
+	job = NULL;
 
 	if (server == NULL || loc == NULL)
 	{
@@ -207,7 +188,11 @@ bool	RequestHandler::handle(const HttpRequest& req, const ClientInfo& client,
 	if (method == "GET" || method == "HEAD")
 		response = handleGet(req, *loc);
 	else if (method == "POST")
-		response = handlePost(req, *loc);
+	{
+		response = handlePost(req, *loc, job);
+		if (job != NULL)
+			return false;
+	}
 	else if (method == "DELETE")
 		response = handleDelete(req, *loc);
 	else
@@ -227,15 +212,15 @@ HttpResponse	RequestHandler::buildError(int status, const ServerConfig* server) 
 		if (pageLoc != NULL && !pageLoc->getRoot().empty())
 		{
 			std::string	fsPath = joinPath(pageLoc->getRoot(), page);
-			std::string	content;
 
-			if (isRegularFile(fsPath) && readFile(fsPath, content))
+			if (isRegularFile(fsPath) && access(fsPath.c_str(), R_OK) == 0)
 			{
-				HttpResponse	res;
+				// A pagina do .conf e lida pela sessao PELO poll; a padrao fica
+				// como reserva se a leitura falhar.
+				HttpResponse	res = HttpResponse::makeError(status);
 
-				res.setStatus(status);
 				res.setHeader("Content-Type", MimeTypes::fromPath(fsPath));
-				res.setBody(content);
+				res.setBodyFile(fsPath, true);
 				return res;
 			}
 		}
@@ -300,11 +285,7 @@ HttpResponse	RequestHandler::serveFile(const std::string& fsPath, size_t size, t
 		res.setHeader("Content-Length", numToString(size));
 		return res;
 	}
-	std::string	content;
-
-	if (!readFile(fsPath, content))
-		return buildError(403, server);
-	res.setBody(content);
+	res.setBodyFile(fsPath, false);	// lido pela sessao PELO poll (FileJob)
 	return res;
 }
 
@@ -373,11 +354,8 @@ HttpResponse	RequestHandler::autoIndex(const std::string& dirPath, const std::st
 		if (stat(full.c_str(), &st) == 0)
 		{
 			isDir = S_ISDIR(st.st_mode);
-			char		date[32];
-			struct tm*	tmv = localtime(&st.st_mtime);
-
-			if (tmv != NULL && strftime(date, sizeof(date), "%d-%b-%Y %H:%M", tmv) > 0)
-				info = std::string(date) + "    " + (isDir ? "-" : numToString(static_cast<size_t>(st.st_size)));
+			info = HttpResponse::listingDate(st.st_mtime) + "    "
+				+ (isDir ? "-" : numToString(static_cast<size_t>(st.st_size)));
 		}
 		std::string	shown = names[i] + (isDir ? "/" : "");
 
@@ -429,8 +407,11 @@ std::string	RequestHandler::generatedName()
 	return "upload_" + numToString(static_cast<size_t>(time(NULL))) + "_" + numToString(++counter);
 }
 
-std::string	RequestHandler::saveFile(const std::string& uploadDir, const std::string& name,
-									 const std::string& data)
+// Escolhe o nome final sem sobrescrever: nem arquivo que ja existe na pasta,
+// nem nome ja escolhido para outra parte deste mesmo pedido (foto.png,
+// foto_1.png, foto_2.png...).
+std::string	RequestHandler::pickName(const std::string& uploadDir, const std::string& name,
+									 const std::vector<std::string>& taken)
 {
 	std::string	base = name;
 	std::string	ext;
@@ -443,28 +424,27 @@ std::string	RequestHandler::saveFile(const std::string& uploadDir, const std::st
 	}
 	std::string	finalName = name;
 
-	for (size_t n = 1; n < 1000 && access(joinPath(uploadDir, "/" + finalName).c_str(), F_OK) == 0; ++n)
-		finalName = base + "_" + numToString(n) + ext;
-	std::string		path = joinPath(uploadDir, "/" + finalName);
-	std::ofstream	out(path.c_str(), std::ios::out | std::ios::binary | std::ios::trunc);
-
-	if (!out.is_open())
-		return "";
-	out.write(data.data(), static_cast<std::streamsize>(data.size()));
-	out.close();
-	if (out.fail())
+	for (size_t n = 1; n < 1000; ++n)
 	{
-		removeFile(path);
-		return "";
+		bool	used = std::find(taken.begin(), taken.end(), finalName) != taken.end()
+			|| access(joinPath(uploadDir, "/" + finalName).c_str(), F_OK) == 0;
+
+		if (!used)
+			return finalName;
+		finalName = base + "_" + numToString(n) + ext;
 	}
-	return finalName;
+	return "";
 }
 
-HttpResponse	RequestHandler::handlePost(const HttpRequest& req, const LocationConfig& loc)
+// Decide o que salvar e devolve um FileJob de escrita: os arquivos sao
+// gravados pela sessao PELO poll, e so depois sai o 201 montado aqui.
+HttpResponse	RequestHandler::handlePost(const HttpRequest& req, const LocationConfig& loc,
+										   FileJob*& job)
 {
 	const ServerConfig*	server = req.getServerConfig();
 	const std::string&	store = loc.getUploadStore();
 
+	job = NULL;
 	if (store.empty())
 	{
 		HttpResponse	res;
@@ -477,7 +457,8 @@ HttpResponse	RequestHandler::handlePost(const HttpRequest& req, const LocationCo
 	if (!isDirectory(store) || access(store.c_str(), W_OK | X_OK) != 0)
 		return buildError(500, server);
 
-	std::vector<std::string>	saved;
+	std::vector<std::string>	names;
+	std::vector<std::string>	contents;
 	std::string					boundary;
 
 	if (MultipartParser::extractBoundary(req.getHeader("Content-Type"), boundary))
@@ -494,10 +475,12 @@ HttpResponse	RequestHandler::handlePost(const HttpRequest& req, const LocationCo
 
 			if (name.empty())
 				name = generatedName();
-			name = saveFile(store, name, parts[i].data);
+			name = pickName(store, name, names);
 			if (name.empty())
 				return buildError(500, server);
-			saved.push_back(name);
+			names.push_back(name);
+			contents.push_back(std::string());
+			contents.back().swap(parts[i].data);
 		}
 	}
 	else
@@ -513,24 +496,36 @@ HttpResponse	RequestHandler::handlePost(const HttpRequest& req, const LocationCo
 
 		if (name.empty())
 			name = generatedName();
-		name = saveFile(store, name, req.getBody());
+		name = pickName(store, name, names);
 		if (name.empty())
 			return buildError(500, server);
-		saved.push_back(name);
+		names.push_back(name);
+		contents.push_back(req.getBody());
 	}
-	if (saved.empty())
+	if (names.empty())
 		return buildError(400, server);
+
+	FileJob*	writer = new FileJob();
+
+	for (size_t i = 0; i < names.size(); ++i)
+		writer->addWrite(joinPath(store, "/" + names[i]), contents[i]);
+	if (!writer->startWrite())
+	{
+		delete writer;
+		return buildError(500, server);
+	}
+	job = writer;
 
 	std::string	prefix = loc.getPath();
 	std::string	listing = "Salvo(s):\n";
 
-	for (size_t i = 0; i < saved.size(); ++i)
-		listing += saved[i] + "\n";
+	for (size_t i = 0; i < names.size(); ++i)
+		listing += names[i] + "\n";
 	HttpResponse	res;
 
 	res.setStatus(201);
 	res.setHeader("Content-Type", "text/plain; charset=utf-8");
-	res.setHeader("Location", joinPath(prefix.empty() ? "/" : prefix, "/" + urlEncode(saved[0])));
+	res.setHeader("Location", joinPath(prefix.empty() ? "/" : prefix, "/" + urlEncode(names[0])));
 	res.setBody(listing);
 	return res;
 }
