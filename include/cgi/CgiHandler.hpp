@@ -56,6 +56,7 @@ class CgiHandler
 		explicit CgiHandler(const CgiParams& params, time_t timeoutSec = 5);
 		~CgiHandler();
 
+		void	takeBody(std::string& body);
 		bool	start();
 
 		int		getStdinFd() const;

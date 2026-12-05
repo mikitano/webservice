@@ -97,7 +97,10 @@ std::string	HttpResponse::getHeader(const std::string& name) const
 
 std::string	HttpResponse::toString() const
 {
-	std::string	out = "HTTP/1.1 " + numToString(static_cast<size_t>(_status))
+	std::string	out;
+
+	out.reserve(512 + _body.size());	// evita crescer dobrando com corpo grande
+	out = "HTTP/1.1 " + numToString(static_cast<size_t>(_status))
 		+ " " + _statusText + "\r\n";
 
 	bool	noBody = (_status >= 100 && _status < 200) || _status == 204 || _status == 304;

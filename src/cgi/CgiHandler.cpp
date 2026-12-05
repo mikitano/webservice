@@ -289,6 +289,14 @@ void	CgiHandler::closeStdin()
 		close(_stdinFd);
 		_stdinFd = -1;
 	}
+	std::string().swap(_params.body);	// o script ja recebeu tudo: devolve a memoria
+}
+
+// Recebe o corpo por swap (sem copiar). Tem que vir antes do start().
+void	CgiHandler::takeBody(std::string& body)
+{
+	if (_state == IDLE)
+		_params.body.swap(body);
 }
 
 void	CgiHandler::closeStdout()

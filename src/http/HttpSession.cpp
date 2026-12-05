@@ -131,7 +131,12 @@ void	HttpSession::queue(HttpResponse& response, bool closeAfter)
 	}
 	else
 		response.setHeader("Connection", "keep-alive");
-	_output += response.toString();
+	std::string	text = response.toString();
+
+	if (_output.empty())
+		_output.swap(text);		// fila vazia: sem copiar a resposta de novo
+	else
+		_output += text;
 }
 
 int	HttpSession::getCgiStdinFd() const
@@ -174,12 +179,19 @@ void	HttpSession::checkTimeout()
 
 void	HttpSession::finishCgi()
 {
-	HttpResponse	response = _handler.cgiResponse(_cgi->getResult(), _cgiServer);
+	HttpResponse	response;
 
+	{
+		// Apaga o CGI (e a saida bruta dele) ANTES de montar a resposta: com
+		// 100 MB de saida, segurar tudo junto multiplica a memoria.
+		CgiResult	result = _cgi->getResult();
+
+		delete _cgi;
+		_cgi = NULL;
+		response = _handler.cgiResponse(result, _cgiServer);
+	}
 	if (_cgiHeadOnly)
 		response.setHeadOnly(true);
-	delete _cgi;
-	_cgi = NULL;
 	queue(response, !_cgiKeepAlive);
 	processInput();
 }

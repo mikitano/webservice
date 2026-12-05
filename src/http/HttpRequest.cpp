@@ -79,7 +79,7 @@ void	HttpRequest::reset()
 {
 	_state = ST_REQUEST_LINE;
 	_errorStatus = 0;
-	_buffer.clear();
+	std::string().swap(_buffer);	// swap devolve a memoria; clear() so zera o tamanho
 	_bufPos = 0;
 	_method.clear();
 	_version.clear();
@@ -87,7 +87,7 @@ void	HttpRequest::reset()
 	_path.clear();
 	_query.clear();
 	_headers.clear();
-	_body.clear();
+	std::string().swap(_body);	// o corpo pode ter 100 MB: nao segurar entre pedidos
 	_contentLength = 0;
 	_chunked = false;
 	_chunkRemaining = 0;
@@ -486,7 +486,12 @@ void	HttpRequest::finishHeaders()
 	if (_chunked)
 		_state = ST_CHUNK_SIZE;
 	else if (_contentLength > 0)
+	{
+		// Tamanho ja conferido com o limite do .conf: reserva de uma vez para o
+		// corpo nao crescer dobrando (que chega a 2x o tamanho durante a copia).
+		_body.reserve(_contentLength);
 		_state = ST_BODY_LENGTH;
+	}
 	else
 		_state = ST_DONE;
 }

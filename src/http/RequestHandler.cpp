@@ -565,7 +565,12 @@ bool	RequestHandler::handleCgi(const HttpRequest& req, const ClientInfo& client,
 		response = buildError(error, req.getServerConfig());
 		return true;
 	}
+	std::string	body;
+
+	body.swap(params.body);	// o corpo vai para o CGI sem mais uma copia
 	CgiHandler*	handler = new CgiHandler(params, _cgiTimeout);
+
+	handler->takeBody(body);
 
 	if (!handler->start())
 	{
