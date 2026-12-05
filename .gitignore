@@ -7,3 +7,7 @@ test.conf
 server.log
 www/uploads/*
 !www/uploads/.gitkeep
+
+# binarios do tester da 42 (vem da intra; nao vao para o git)
+/tester
+/cgi_tester

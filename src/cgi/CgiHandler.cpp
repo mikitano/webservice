@@ -56,6 +56,35 @@ static std::string	numToString(size_t n)
 	return oss.str();
 }
 
+// O filho faz chdir(pasta do script) antes do execve, entao um interpretador
+// relativo do .conf (ex.: "./cgi_tester", relativo a pasta onde o webserv
+// roda) seria procurado dentro da pasta do script. Aqui ele e reescrito como
+// visto de dentro dela: dir "./tester-42/www/directory" -> "../../../" + path.
+// Caminho absoluto, dir absoluto ou dir com ".." ficam como estao.
+static std::string	fromScriptDir(const std::string& dir, const std::string& path)
+{
+	if (path.empty() || path[0] == '/' || dir.empty() || dir[0] == '/')
+		return path;
+	std::string	up;
+	size_t		start = 0;
+
+	while (start <= dir.size())
+	{
+		size_t		slash = dir.find('/', start);
+		size_t		end = (slash == std::string::npos) ? dir.size() : slash;
+		std::string	seg = dir.substr(start, end - start);
+
+		if (seg == "..")
+			return path;
+		if (!seg.empty() && seg != ".")
+			up += "../";
+		if (slash == std::string::npos)
+			break;
+		start = slash + 1;
+	}
+	return up + path;
+}
+
 bool	CgiHandler::start()
 {
 	if (_state != IDLE)
@@ -105,8 +134,9 @@ bool	CgiHandler::start()
 	env.addHttpHeaders(_params.headers);
 
 	char**	envp = env.getEnvp();
-	char*	argv[3];
-	argv[0] = const_cast<char*>(_params.interpreter.c_str());
+	std::string	interpreter = fromScriptDir(_params.scriptDir, _params.interpreter);
+	char*		argv[3];
+	argv[0] = const_cast<char*>(interpreter.c_str());
 	argv[1] = const_cast<char*>(scriptArg.c_str());
 	argv[2] = NULL;
 
