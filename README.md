@@ -148,10 +148,14 @@ It is also worth testing with a browser, comparing headers with NGINX, running t
 
 ### References
 
+- [The Proactor and Reactor Design Patterns](https://www.youtube.com/watch?v=Vm5l8zH4hOE)
+- [Visual Nuts and Bolts of a HTTP Webserver](https://medium.com/@md.abir1203/nuts-and-bolts-of-a-http-webserver-94549992f660)
+- [Webserv: A C++ Webserver](https://hackmd.io/@laian/SJZHcOsmT)
 - [RFC 9110 – HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110)
 - [RFC 9112 – HTTP/1.1](https://www.rfc-editor.org/rfc/rfc9112)
 - [RFC 3875 – The Common Gateway Interface (CGI) Version 1.1](https://www.rfc-editor.org/rfc/rfc3875)
 - [RFC 7578 – multipart/form-data](https://www.rfc-editor.org/rfc/rfc7578)
+- [NGINX Documentation – `Server names`](https://nginx.org/en/docs/http/server_names.html)
 - [NGINX Documentation – `ngx_http_core_module`](https://nginx.org/en/docs/http/ngx_http_core_module.html)
 - [Beej's Guide to Network Programming](https://beej.us/guide/bgnet/)
 - Manual pages: `man`
@@ -171,4 +175,4 @@ All code included in the project was reviewed, tested, and understood by the gro
 
 - `namatias`: networking (sockets, `poll()`, `Server`, `Client`, signals, timeouts) and preparation for integration with `HttpSession`
 - `brendos-`: HTTP parser, CGI, `HttpSession`, and integration of networking with CGI
-- `mkitano`: configuration file parser (`Lexer`, `Parser`, `Config`)
+- `mkitano`: configuration file parser (`Lexer`, `Parser`, `Config`) and configuration data models (`Config`, `ServerConfig`, `LocationConfig`)
